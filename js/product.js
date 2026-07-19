@@ -46,7 +46,22 @@
   const dfdIcon = k => ({ video: I.video, stethoscope: I.stethoscope, calendar: I.calendar, chat: I.chat, folder: I.folder, card: I.card })[k] || I.grid;
   const esc = s => (s == null ? "" : String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
 
-  const go = v => { state.view = v; location.hash = v; render(); };
+  // Hash-based routing so the browser Back/Forward buttons work. All navigation
+  // sets the URL hash; a single hashchange listener re-renders from it. Internal
+  // state changes (pay, send, visit stage) call render() directly and don't
+  // touch history.
+  function navHash(hash) {
+    if (location.hash === "#" + hash) route();   // same route → just re-render
+    else location.hash = "#" + hash;             // → hashchange → route()
+  }
+  const go = v => navHash(v);
+
+  async function route() {
+    const parts = location.hash.replace(/^#/, "").split("/");
+    state.view = ["patient", "visit", "provider"].includes(parts[0]) ? parts[0] : "home";
+    if (state.view === "patient") state.ptScreen = parts[1] || "home";
+    await render();
+  }
 
   /* ==================== LAUNCHER ==================== */
   function launcher() {
@@ -294,9 +309,7 @@
     // nav + action cards both switch section; "visit" starts a real visit
     const gotoSection = k => {
       if (k === "visit") return startRealVisit();
-      state.ptScreen = k;
-      if (k === "triage") { state.triageResult = null; state.triageInput = ""; }
-      render();
+      navHash("patient/" + k);
     };
     app.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => gotoSection(b.dataset.nav)));
     app.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => gotoSection(b.dataset.act)));
@@ -310,7 +323,7 @@
       const team = (state.pdata.me || {}).care_team || [];
       await PAPI.sendMessage({ with_whom: (team[1] || team[0] || {}).name || "Care team", body: `e-Visit from Symptom Checker: ${state.triageInput}` });
       state.pdata.messages = await PAPI.messages();
-      state.ptScreen = "messages"; state.triageResult = null; render();
+      state.triageResult = null; navHash("patient/messages");
     });
     app.querySelector("[data-call911]")?.addEventListener("click", () => alert("In a real deployment this dials emergency services. Call 911."));
 
@@ -526,7 +539,6 @@
     window.scrollTo(0, 0);
   }
 
-  const h = location.hash.slice(1);
-  if (["patient", "visit", "provider"].includes(h)) state.view = h;
-  render();
+  window.addEventListener("hashchange", route);
+  route();
 })();
