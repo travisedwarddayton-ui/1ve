@@ -1,9 +1,25 @@
 # 1VE — 1Virtual Experience
 
-A rebuild of the Andor Health virtual-care collaboration platform: taxonomy-driven
-role/team administration plus an event-driven clinical **messaging & escalation
-engine**. Modeled on the Andor product deck (admin screens on slides 64–77, the
-multi-region architecture DFD on slide 9).
+A rebuild of the Andor Health virtual-care collaboration platform. Two parts:
+
+1. **The product experience** (root `/`, `index.html`) — UI-only, mocked. The
+   telehealth product itself:
+   - **Launcher** — entry to the three surfaces.
+   - **Patient · Digital Front Door** (`#patient`) — a mobile app: ready-to-join
+     visit with the Pre-Visit→Visit-Prep→In-Service→Follow-Up journey stepper,
+     quick actions (video visit, symptom checker, schedule, messages, records,
+     pay), care team, and a branching **Symptom Checker** triage.
+   - **Virtual Visit** (`#visit`) — the telehealth room: waiting room → live video
+     (provider + patient self-view) with in-visit vitals, chat, and call controls
+     → after-visit summary. Renders in patient or provider view.
+   - **Care Team Dashboard** (`#provider`) — the provider command center: virtual
+     visit queue, live escalation alerts, unit census / rounding, KPIs.
+   Files: `css/product.css`, `js/product.js`, `js/product-data.js`.
+
+2. **The admin console** (`/admin.html`) — taxonomy-driven role/team administration
+   plus an event-driven **messaging & escalation engine**, wired to a FastAPI
+   backend. Modeled on the Andor admin screens (deck slides 64–77) and the
+   architecture DFD (slide 9). Details below.
 
 ## What it does
 

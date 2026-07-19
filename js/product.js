@@ -1,0 +1,412 @@
+/* 1VE product experience — launcher + patient Digital Front Door + Virtual Visit
+   room + provider Care Team Dashboard. UI-only, mocked (js/product-data.js). */
+(() => {
+  const app = document.getElementById("app");
+
+  const state = {
+    view: "home",          // home | patient | visit | provider
+    ptScreen: "home",      // home | triage | schedule | records | billing | messages
+    triageNode: TRIAGE.start,
+    visitStage: "waiting", // waiting | live | summary
+    visitRole: "patient",  // patient | provider
+    chat: [...VISIT_CHAT],
+    mic: true, cam: true,
+  };
+
+  /* ---------- icons ---------- */
+  const I = {
+    brand: `<svg viewBox="0 0 48 34"><polyline points="2,24 12,6 22,24" fill="none" stroke="#19b8b0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="26,10 36,28 46,10" fill="none" stroke="#19b8b0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    brandWhite: `<svg viewBox="0 0 48 34"><polyline points="2,24 12,6 22,24" fill="none" stroke="#19b8b0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="26,10 36,28 46,10" fill="none" stroke="#19b8b0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    video: `<svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M17 10l5-3v10l-5-3z"/></svg>`,
+    stethoscope: `<svg viewBox="0 0 24 24"><path d="M6 3v5a4 4 0 0 0 8 0V3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16a5 5 0 0 0 10 0v-3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="11" r="2.4"/></svg>`,
+    calendar: `<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg>`,
+    chat: `<svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2z"/></svg>`,
+    folder: `<svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`,
+    card: `<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 9h20" stroke="#fff" stroke-width="2"/></svg>`,
+    search: `<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5.5 5.5"/></svg>`,
+    chev: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M9 6l6 6-6 6"/></svg>`,
+    mic: `<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="#fff" stroke-width="2"/></svg>`,
+    micOff: `<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" opacity=".5"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M4 4l16 16" fill="none" stroke="#fff" stroke-width="2"/></svg>`,
+    cam: `<svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M17 10l5-3v10l-5-3z"/></svg>`,
+    camOff: `<svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2.5" opacity=".5"/><path d="M17 10l5-3v10l-5-3zM3 3l18 18" stroke="#fff" stroke-width="2" fill="none"/></svg>`,
+    share: `<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4" stroke="#fff" stroke-width="2"/></svg>`,
+    endcall: `<svg viewBox="0 0 24 24"><path d="M2.5 13c5-5 14-5 19 0l-2.5 2.5-3-1.2v-2.3a11 11 0 0 0-8 0v2.3l-3 1.2z" transform="rotate(135 12 12)"/></svg>`,
+    heart: `<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.4-8-11a4.5 4.5 0 0 1 8-2.6A4.5 4.5 0 0 1 20 10c0 5.6-8 11-8 11z"/></svg>`,
+    warn: `<svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5" stroke="#fff" stroke-width="2"/></svg>`,
+    doc: `<svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 2v6h6" fill="none" stroke="#fff" stroke-width="2"/></svg>`,
+    back: `<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
+    grid: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>`,
+  };
+  const dfdIcon = k => ({ video: I.video, stethoscope: I.stethoscope, calendar: I.calendar, chat: I.chat, folder: I.folder, card: I.card })[k] || I.grid;
+  const esc = s => (s == null ? "" : String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
+
+  const go = v => { state.view = v; location.hash = v; render(); };
+
+  /* ==================== LAUNCHER ==================== */
+  function launcher() {
+    const cards = [
+      { v: "patient", cls: "patient", icon: I.video, t: "Patient · Digital Front Door", d: "The front door to care on any device — start a video visit, check symptoms, schedule, message the care team, view records, and pay a bill." },
+      { v: "visit", cls: "visit", icon: I.stethoscope, t: "Virtual Visit", d: "The telehealth room where patient and provider meet — waiting room, live video, in-visit vitals and chat, and an after-visit summary." },
+      { v: "provider", cls: "provider", icon: I.grid, t: "Care Team Dashboard", d: "The provider command center — virtual visit queue, live escalation alerts, unit census and rounding, all in one view." },
+    ];
+    return `
+      <div class="launch">
+        <div class="launch__top">
+          <span class="mark">${I.brand}<span class="mark__word">ANDOR</span></span>
+          <a class="launch__admin" href="admin.html">Admin Console ${I.chev}</a>
+        </div>
+        <div class="launch__hero">
+          <div class="launch__eyebrow">1Virtual Experience™</div>
+          <h1 class="launch__title">One virtual experience,<br><span>every point of care.</span></h1>
+          <p class="launch__sub">A unified digital platform connecting patients, providers, and care teams across the full journey — from the digital front door to the virtual visit to the bedside.</p>
+        </div>
+        <div class="launch__grid">
+          ${cards.map(c => `
+            <button class="launch__card" data-launch="${c.v}">
+              <span class="launch__icon launch__icon--${c.cls}">${c.icon}</span>
+              <span class="launch__ctitle">${c.t}</span>
+              <span class="launch__cdesc">${c.d}</span>
+              <span class="launch__go">Open experience ${I.chev}</span>
+            </button>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  /* ==================== PATIENT — DIGITAL FRONT DOOR ==================== */
+  function patientView() {
+    return `<div class="stage-phone">
+      <a class="exit-chip" data-home>${I.back} 1VE</a>
+      <div class="phone"><div class="phone__notch"></div>
+        <div class="phone__screen" id="ptScreen">${patientScreen()}</div>
+      </div>
+    </div>`;
+  }
+
+  function patientScreen() {
+    if (state.ptScreen === "triage") return triageScreen();
+    if (state.ptScreen === "records") return recordsScreen();
+    if (state.ptScreen === "billing") return billingScreen();
+    if (state.ptScreen === "schedule") return scheduleScreen();
+    if (state.ptScreen === "messages") return messagesScreen();
+    return frontDoor();
+  }
+
+  function frontDoor() {
+    const appt = APPOINTMENTS[0];
+    return `
+      <div class="pt-head">
+        <div class="pt-head__row">
+          <div><div class="pt-head__hi">Good afternoon,</div><div class="pt-head__name">${PATIENT.first}</div></div>
+          <span class="avatar">${PATIENT.avatar}</span>
+        </div>
+        <div class="pt-search">${I.search}<span>Search symptoms, care, records…</span></div>
+      </div>
+      <div class="pt-body">
+        <div class="appt-card">
+          <span class="appt-card__tag">${I.video} Video visit · ready to join</span>
+          <div class="appt-card__when">${appt.when}</div>
+          <div class="appt-card__who">${esc(appt.provider)} · ${esc(appt.specialty)}</div>
+          <div class="appt-card__reason">${esc(appt.reason)}</div>
+          <button class="btn btn--primary btn--block" data-join>Join video visit</button>
+          <div class="journey" style="margin-top:16px;">
+            ${["Pre-Visit", "Visit Prep", "In Service", "Follow-Up"].map((s, i) =>
+              `<div class="journey__step ${i < 1 ? "done" : i === 1 ? "active" : ""}"><div class="journey__line"></div><div class="journey__dot">${i < 1 ? "✓" : i + 1}</div><div class="journey__label">${s}</div></div>`).join("")}
+          </div>
+        </div>
+
+        <div class="pt-section-title">How can we help?</div>
+        <div class="dfd-grid">
+          ${FRONT_DOOR.map((a, i) => `
+            <button class="dfd-tile ${i === 0 ? "dfd-tile--accent" : ""}" data-dfd="${a.key}">
+              <span class="dfd-ico">${dfdIcon(a.icon)}</span>
+              <span class="dfd-label">${esc(a.label)}</span>
+              <span class="dfd-sub">${esc(a.sub)}</span>
+            </button>`).join("")}
+        </div>
+
+        <div class="pt-section-title">Your care team</div>
+        <div class="team-row">
+          ${CARE_TEAM.map(m => `
+            <div class="team-chip"><span class="avatar">${m.avatar}${m.online ? '<span class="dot-online"></span>' : ""}</span>
+              <div class="team-chip__name">${esc(m.name)}</div><div class="team-chip__role">${esc(m.role)}</div></div>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  function triageScreen() {
+    const node = TRIAGE.nodes[state.triageNode];
+    if (node.result) {
+      const cta = node.level === "video" ? `<button class="btn btn--primary btn--block" data-join>Start video visit</button>`
+        : node.level === "evisit" ? `<button class="btn btn--primary btn--block" data-pt="home">Send e-visit to care team</button>`
+        : `<button class="btn btn--danger btn--block" data-pt="home">Call 911</button>`;
+      const ico = node.level === "emergency" ? I.warn : node.level === "video" ? I.video : I.doc;
+      return `${subHead("Symptom Checker")}
+        <div class="triage-result lvl-${node.level}">
+          <div class="triage-result__icon">${ico}</div>
+          <div class="triage-result__title">${esc(node.title)}</div>
+          <div class="triage-result__body">${esc(node.body)}</div>
+          ${cta}
+          <button class="btn btn--ghost btn--block" style="margin-top:10px;" data-triage-restart>Start over</button>
+        </div>`;
+    }
+    return `${subHead("Symptom Checker")}
+      <div class="triage">
+        <div class="triage__q">${esc(node.q)}</div>
+        ${node.opts.map((o, i) => `<button class="triage__opt" data-triage="${o.next}">${esc(o.label)} ${I.chev}</button>`).join("")}
+      </div>`;
+  }
+
+  function recordsScreen() {
+    return `${subHead("Health Records")}
+      <div class="pt-body" style="padding-top:16px;">
+        <div class="pt-section-title" style="margin-top:0;">Latest vitals</div>
+        <div class="vitals-grid">
+          <div class="vital"><div class="vital__n">${PATIENT.vitals.hr}</div><div class="vital__l">Heart rate</div></div>
+          <div class="vital"><div class="vital__n">${PATIENT.vitals.bp}</div><div class="vital__l">Blood pressure</div></div>
+          <div class="vital"><div class="vital__n">${PATIENT.vitals.spo2}%</div><div class="vital__l">SpO₂</div></div>
+          <div class="vital"><div class="vital__n">${PATIENT.vitals.temp}°</div><div class="vital__l">Temp</div></div>
+        </div>
+        <div class="pt-section-title">Recent results</div>
+        <div class="list-card">
+          ${[["Lipid panel", "Normal · Apr 2"], ["CBC", "Normal · Apr 2"], ["SARS-CoV-2 PCR", "Not detected · Mar 28"]].map(([a, b]) =>
+            `<div class="list-item"><div><div class="li-title">${a}</div><div class="li-sub">${b}</div></div>${I.chev}</div>`).join("")}
+        </div>
+        <div class="pt-section-title">Medications</div>
+        <div class="list-card">
+          ${[["Lisinopril 10mg", "Once daily"], ["Atorvastatin 20mg", "Nightly"]].map(([a, b]) =>
+            `<div class="list-item"><div><div class="li-title">${a}</div><div class="li-sub">${b}</div></div>${I.chev}</div>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  function billingScreen() {
+    return `${subHead("Pay a Bill")}
+      <div class="pt-body" style="padding-top:16px;">
+        <div class="appt-card" style="margin-top:0;text-align:center;">
+          <div class="li-sub">Balance due</div>
+          <div style="font-size:38px;font-weight:700;color:var(--deep);margin:6px 0;">$40.00</div>
+          <div class="li-sub">Visit copay · ${esc(PATIENT.plan)}</div>
+          <button class="btn btn--primary btn--block" style="margin-top:16px;" data-pt="home">Pay $40.00</button>
+        </div>
+        <div class="pt-section-title">Statements</div>
+        <div class="list-card">
+          ${[["March statement", "$0.00 · paid"], ["February statement", "$25.00 · paid"]].map(([a, b]) =>
+            `<div class="list-item"><div><div class="li-title">${a}</div><div class="li-sub">${b}</div></div>${I.chev}</div>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  function scheduleScreen() {
+    return `${subHead("Schedule")}
+      <div class="pt-body" style="padding-top:16px;">
+        <div class="pt-section-title" style="margin-top:0;">Upcoming</div>
+        <div class="list-card">
+          ${APPOINTMENTS.map(a => `<div class="list-item"><div><div class="li-title">${esc(a.kind)} · ${esc(a.provider)}</div><div class="li-sub">${esc(a.when)} · ${esc(a.reason)}</div></div>${I.chev}</div>`).join("")}
+        </div>
+        <div class="pt-section-title">Book new</div>
+        <div class="list-card">
+          ${["Primary care", "Cardiology", "Dermatology", "Behavioral health"].map(s =>
+            `<div class="list-item"><div class="li-title">${s}</div>${I.chev}</div>`).join("")}
+        </div>
+        <button class="btn btn--primary btn--block" style="margin-top:16px;" data-pt="home">Find next available</button>
+      </div>`;
+  }
+
+  function messagesScreen() {
+    return `${subHead("Messages")}
+      <div class="pt-body" style="padding-top:16px;">
+        <div class="list-card">
+          ${CARE_TEAM.map(m => `<div class="list-item"><div style="display:flex;gap:11px;align-items:center;"><span class="avatar" style="width:38px;height:38px;font-size:13px;">${m.avatar}</span><div><div class="li-title">${esc(m.name)}</div><div class="li-sub">${esc(m.role)}</div></div></div>${I.chev}</div>`).join("")}
+        </div>
+        <button class="btn btn--primary btn--block" style="margin-top:16px;" data-pt="home">New message</button>
+      </div>`;
+  }
+
+  const subHead = title => `<div class="sub-head"><button class="sub-head__back" data-pt="home">${I.back}</button><div class="sub-head__title">${esc(title)}</div></div>`;
+
+  function bindPatient() {
+    app.querySelector("[data-home]")?.addEventListener("click", () => go("home"));
+    app.querySelectorAll("[data-dfd]").forEach(b => b.addEventListener("click", () => {
+      const k = b.dataset.dfd;
+      if (k === "visit") { state.visitRole = "patient"; state.visitStage = "waiting"; go("visit"); }
+      else { state.ptScreen = { triage: "triage", schedule: "schedule", messages: "messages", records: "records", billing: "billing" }[k] || "home"; if (k === "triage") state.triageNode = TRIAGE.start; render(); }
+    }));
+    app.querySelector("[data-join]")?.addEventListener("click", () => { state.visitRole = "patient"; state.visitStage = "waiting"; go("visit"); });
+    app.querySelectorAll("[data-pt]").forEach(b => b.addEventListener("click", () => { state.ptScreen = b.dataset.pt; render(); }));
+    app.querySelectorAll("[data-triage]").forEach(b => b.addEventListener("click", () => { state.triageNode = b.dataset.triage; render(); }));
+    app.querySelector("[data-triage-restart]")?.addEventListener("click", () => { state.triageNode = TRIAGE.start; render(); });
+  }
+
+  /* ==================== VIRTUAL VISIT ==================== */
+  function visitView() {
+    if (state.visitStage === "waiting") return waitingRoom();
+    if (state.visitStage === "summary") return visitSummary();
+    return visitRoom();
+  }
+
+  function waitingRoom() {
+    const isPt = state.visitRole === "patient";
+    return `<div class="waiting"><div class="waiting__card">
+      <div class="waiting__ring"><span class="avatar">${isPt ? "EC" : PATIENT.avatar}</span></div>
+      <div class="waiting__title">${isPt ? "Connecting you with Dr. Chen" : "Bringing in Maria Alvarez"}</div>
+      <div class="waiting__sub">${isPt ? "Your provider will join shortly. Please make sure your camera and microphone are enabled." : "The patient is in the virtual waiting room and ready to begin."}</div>
+      <button class="btn btn--primary" data-visit-connect>${isPt ? "I'm ready" : "Admit & start visit"}</button>
+      <div style="margin-top:14px;"><a class="launch__go" style="color:#9fc0c4;cursor:pointer;" data-home>Leave</a></div>
+    </div></div>`;
+  }
+
+  function visitRoom() {
+    const isPt = state.visitRole === "patient";
+    const bigName = isPt ? "Dr. Ellen Chen · Primary Care" : `${PATIENT.name} · ${PATIENT.mrn}`;
+    const bigAv = isPt ? "EC" : PATIENT.avatar;
+    const selfAv = isPt ? PATIENT.avatar : "EC";
+    return `<div class="visit">
+      <div class="visit__bar">
+        <span class="mark">${I.brandWhite}<span class="mark__word">1VE</span></span>
+        <span class="visit__badge">Virtual Visit · ${isPt ? "Patient view" : "Provider view"}</span>
+        <span class="visit__rec"><i></i> Recording for the record</span>
+      </div>
+      <div class="visit__body">
+        <div class="visit__stage">
+          <div class="tile-main">
+            <span class="avatar">${bigAv}</span>
+            <span class="tile-name">${esc(bigName)}</span>
+            <div class="tile-self"><span class="avatar">${selfAv}</span><span class="tile-self__tag">You${state.cam ? "" : " · camera off"}</span></div>
+          </div>
+        </div>
+        <aside class="visit__side">
+          <div class="vs-info">
+            <div class="vs-info__name">${esc(PATIENT.name)}</div>
+            <div class="vs-info__meta">${PATIENT.mrn} · DOB ${PATIENT.dob} · ${esc(PATIENT.plan)}</div>
+            <div class="vs-vitals">
+              <div class="vs-vital"><div class="vs-vital__n">${PATIENT.vitals.hr}</div><div class="vs-vital__l">HR</div></div>
+              <div class="vs-vital"><div class="vs-vital__n">${PATIENT.vitals.bp}</div><div class="vs-vital__l">BP</div></div>
+              <div class="vs-vital"><div class="vs-vital__n">${PATIENT.vitals.spo2}%</div><div class="vs-vital__l">SpO₂</div></div>
+            </div>
+          </div>
+          <div class="vs-chat" id="vsChat">
+            ${state.chat.map(m => `<div class="msg msg--${m.who}"><div class="msg__name">${esc(m.name)}</div>${esc(m.text)}</div>`).join("")}
+          </div>
+          <div class="vs-compose"><input id="chatInput" placeholder="Message…"><button data-send>Send</button></div>
+        </aside>
+      </div>
+      <div class="visit__controls">
+        <button class="ctrl ${state.mic ? "" : "is-off"}" data-toggle="mic">${state.mic ? I.mic : I.micOff}<span class="ctrl__label">${state.mic ? "Mute" : "Unmute"}</span></button>
+        <button class="ctrl ${state.cam ? "" : "is-off"}" data-toggle="cam">${state.cam ? I.cam : I.camOff}<span class="ctrl__label">${state.cam ? "Stop video" : "Start video"}</span></button>
+        <button class="ctrl" data-noop>${I.share}<span class="ctrl__label">Share</span></button>
+        <button class="ctrl ctrl--end" data-end>${I.endcall}<span class="ctrl__label">End</span></button>
+      </div>
+    </div>`;
+  }
+
+  function visitSummary() {
+    const isPt = state.visitRole === "patient";
+    return `<div class="waiting"><div class="visit-summary">
+      <div class="triage-result__icon" style="background:var(--teal);margin:0 auto 18px;width:76px;height:76px;border-radius:22px;display:flex;align-items:center;justify-content:center;">${I.doc}</div>
+      <div class="waiting__title">Visit complete</div>
+      <div class="waiting__sub">${isPt ? "Dr. Chen has shared an after-visit summary. A follow-up in 2 weeks and an updated prescription have been sent to your pharmacy." : "After-visit summary sent to the patient. Orders and follow-up recorded."}</div>
+      <div class="panel" style="text-align:left;background:rgba(255,255,255,.06);border:0;color:#dff0f1;margin-bottom:22px;">
+        <div class="panel__body" style="padding:16px 20px;">
+          <div style="font-weight:600;margin-bottom:6px;">After-visit summary</div>
+          <div style="font-size:13px;line-height:1.7;color:#bcd6d9;">• Continue Lisinopril 10mg daily<br>• Home BP log twice daily for 2 weeks<br>• Follow-up video visit in 2 weeks<br>• Labs: BMP in 1 week</div>
+        </div>
+      </div>
+      <button class="btn btn--primary" data-home>Back to 1VE</button>
+    </div></div>`;
+  }
+
+  function bindVisit() {
+    app.querySelector("[data-home]")?.addEventListener("click", () => { resetVisit(); go(state.visitRole === "provider" ? "provider" : "patient"); });
+    app.querySelector("[data-visit-connect]")?.addEventListener("click", () => { state.visitStage = "live"; render(); });
+    app.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => { state[b.dataset.toggle] = !state[b.dataset.toggle]; render(); }));
+    app.querySelector("[data-end]")?.addEventListener("click", () => { state.visitStage = "summary"; render(); });
+    const send = () => {
+      const inp = app.querySelector("#chatInput"); if (!inp || !inp.value.trim()) return;
+      state.chat.push({ who: state.visitRole, name: state.visitRole === "patient" ? "You" : "Dr. Chen", text: inp.value.trim() });
+      render();
+      const c = app.querySelector("#vsChat"); if (c) c.scrollTop = c.scrollHeight;
+    };
+    app.querySelector("[data-send]")?.addEventListener("click", send);
+    app.querySelector("#chatInput")?.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+  }
+  function resetVisit() { state.visitStage = "waiting"; state.chat = [...VISIT_CHAT]; state.mic = true; state.cam = true; }
+
+  /* ==================== PROVIDER — CARE TEAM DASHBOARD ==================== */
+  function providerView() {
+    const urgent = QUEUE.filter(q => q.acuity === "urgent").length;
+    return `<div class="prov">
+      <div class="prov__top">
+        <span class="mark">${I.brand}<span class="mark__word">ANDOR</span></span>
+        <span class="visit__badge" style="background:var(--wash);color:var(--ink);">Care Team Dashboard</span>
+        <div class="prov__spacer"></div>
+        <a class="launch__admin" data-home style="cursor:pointer;">Exit ${I.chev}</a>
+        <div class="prov__me" style="margin-left:18px;"><span class="avatar">${PROVIDER.avatar}</span><div><div class="prov__me-name">${esc(PROVIDER.name)}</div><div class="prov__me-role">${esc(PROVIDER.role)}</div></div></div>
+      </div>
+      <div class="prov__body">
+        <div class="prov-kpis">
+          <div class="kpi"><div class="kpi__n">${QUEUE.filter(q => q.state === "ready").length}</div><div class="kpi__l">Patients waiting</div></div>
+          <div class="kpi"><div class="kpi__n kpi__n--urgent">${urgent}</div><div class="kpi__l">Urgent</div></div>
+          <div class="kpi"><div class="kpi__n">${ALERTS.filter(a => a.status === "running").length}</div><div class="kpi__l">Active escalations</div></div>
+          <div class="kpi"><div class="kpi__n">${CENSUS.length}</div><div class="kpi__l">Unit census</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel__head"><span class="panel__title">Virtual Visit Queue</span><span class="panel__count">${QUEUE.length} in queue</span></div>
+          <div class="panel__body">
+            ${QUEUE.map(q => `
+              <div class="qrow ${q.acuity === "urgent" ? "qrow--urgent" : ""}">
+                <span class="avatar">${q.name.split(" ").map(n => n[0]).join("")}</span>
+                <div class="qrow__main"><div class="qrow__name">${esc(q.name)} <span class="pill pill--${q.acuity}">${q.acuity}</span></div>
+                  <div class="qrow__meta">MRN ${q.mrn} · ${esc(q.reason)} · ${esc(q.modality)}</div></div>
+                <span class="qrow__wait">${esc(q.wait)}</span>
+                ${q.state === "ready" ? `<button class="btn btn--primary" data-see="${q.id}">${I.video} See now</button>` : `<button class="btn btn--ghost">Open e-visit</button>`}
+              </div>`).join("")}
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:22px;">
+          <div class="panel">
+            <div class="panel__head"><span class="panel__title">Escalation Alerts</span><span class="panel__count">live</span></div>
+            <div class="panel__body">
+              ${ALERTS.map(a => `
+                <div class="alert-item"><span class="alert-dot alert-dot--${a.status}"></span>
+                  <div class="alert-item__main"><div class="alert-item__msg">${esc(a.msg)} <span class="pill pill--${a.status}">${a.status}</span></div>
+                    <div class="alert-item__meta">${esc(a.patient)} · ${esc(a.role)} · ${esc(a.step)} · ${esc(a.ago)}</div></div>
+                </div>`).join("")}
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel__head"><span class="panel__title">Unit Census · Rounding</span><span class="panel__count">MICU</span></div>
+            <div class="panel__body">
+              ${CENSUS.map(c => `
+                <div class="census-row"><span class="census-bed">${esc(c.bed)}</span>
+                  <div class="census-main"><div class="census-name">${esc(c.name)}</div><div class="census-note">${esc(c.note)}</div></div>
+                  <span class="status-tag status-${c.status}">${esc(c.status)}</span></div>`).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function bindProvider() {
+    app.querySelector("[data-home]")?.addEventListener("click", () => go("home"));
+    app.querySelectorAll("[data-see]").forEach(b => b.addEventListener("click", () => { state.visitRole = "provider"; state.visitStage = "waiting"; state.chat = [...VISIT_CHAT]; go("visit"); }));
+  }
+
+  /* ==================== router ==================== */
+  function render() {
+    if (state.view === "patient") { app.innerHTML = patientView(); bindPatient(); }
+    else if (state.view === "visit") { app.innerHTML = visitView(); bindVisit(); }
+    else if (state.view === "provider") { app.innerHTML = providerView(); bindProvider(); }
+    else {
+      app.innerHTML = launcher();
+      app.querySelectorAll("[data-launch]").forEach(b => b.addEventListener("click", () => go(b.dataset.launch)));
+    }
+    window.scrollTo(0, 0);
+  }
+
+  const h = location.hash.slice(1);
+  if (["patient", "visit", "provider"].includes(h)) state.view = h;
+  render();
+})();
