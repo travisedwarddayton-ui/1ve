@@ -13,4 +13,6 @@ const PAPI = {
   records: () => PAPI._get("/records"),
   triage: (symptoms) => PAPI._post("/triage", { symptoms }),
   startVisit: (appointment_id) => PAPI._post("/visits/start", { appointment_id }),
+  careplan: () => PAPI._get("/careplan"),
+  toggleTask: (id) => PAPI._post(`/careplan/${id}/toggle`, {}),
 };

@@ -54,6 +54,24 @@ def seed():
     c.execute("INSERT INTO patient_messages (id,patient_id,with_whom,from_role,body,at) VALUES (?,?,?,?,?,?)",
               (uid("msg"), ME, "Svetlana Fedorova", "care_team",
                "Welcome to LUMINA, Maria! Your check-up and cleaning is coming up — message us here anytime.", db.now() - 3600))
+
+    # Personalized dental care plan set by the LUMINA team.
+    plan = [
+        ("goal", "Restore and protect gum health", "Bring the watch area under control and prevent new cavities.", "in_progress", None),
+        ("goal", "Complete restorative treatment", "Finish the planned work and return to routine 6-month care.", "in_progress", None),
+        ("task", "Fluoride rinse nightly", "Swish 10 ml for 1 minute before bed; don't rinse with water after.", "todo", "Ongoing"),
+        ("task", "Chlorhexidine 0.12% twice daily", "Morning and night for 10 days, 30 minutes after brushing.", "todo", "10 days"),
+        ("task", "Floss once a day", "Focus on the lower-left molars near the watch area.", "todo", "Daily"),
+        ("task", "Cut back on sugary drinks", "Limit soda and juice; rinse with water when you do have them.", "todo", "Daily"),
+        ("treatment", "Filling — watch area (LL6)", "Composite filling on the flagged surface.", "scheduled", "This month"),
+        ("treatment", "Root canal follow-up", "Review healing with Dr. Julianna.", "scheduled", "Apr 18"),
+        ("treatment", "Professional cleaning", "Scale & polish; next recall in 6 months.", "completed", "Jan 12"),
+        ("followup", "6-month recall check-up", "Routine exam and cleaning.", "scheduled", "Jul"),
+    ]
+    for i, (cat, title, detail, status, due) in enumerate(plan):
+        c.execute("""INSERT INTO care_plan_items (id,patient_id,category,title,detail,status,due,author,sort,updated_at)
+                     VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                  (uid("cp"), ME, cat, title, detail, status, due, "Svetlana Fedorova", i, db.now()))
     c.commit()
 
 
@@ -189,6 +207,36 @@ def run_triage(body: TriageIn):
                result["source"], result.get("model"), db.now()))
     c.commit()
     return result
+
+
+# ---- care plan ----
+
+@router.get("/careplan")
+def careplan():
+    rows = db.rows(db.conn().execute(
+        "SELECT id,category,title,detail,status,due,author FROM care_plan_items WHERE patient_id=? ORDER BY sort",
+        (ME,)))
+    grouped = {"goal": [], "task": [], "treatment": [], "followup": []}
+    for r in rows:
+        grouped.setdefault(r["category"], []).append(r)
+    tasks = grouped["task"]
+    done = sum(1 for t in tasks if t["status"] == "done")
+    return {"items": grouped, "tasks_done": done, "tasks_total": len(tasks),
+            "author": "Svetlana Fedorova"}
+
+
+@router.post("/careplan/{item_id}/toggle")
+def toggle_task(item_id: str):
+    c = db.conn()
+    it = db.one(c.execute("SELECT category,status FROM care_plan_items WHERE id=? AND patient_id=?", (item_id, ME)))
+    if not it:
+        raise HTTPException(404, "care plan item not found")
+    if it["category"] != "task":
+        raise HTTPException(400, "only self-care tasks can be checked off")
+    new = "done" if it["status"] != "done" else "todo"
+    c.execute("UPDATE care_plan_items SET status=?, updated_at=? WHERE id=?", (new, db.now(), item_id))
+    c.commit()
+    return {"id": item_id, "status": new}
 
 
 # ---- visits ----

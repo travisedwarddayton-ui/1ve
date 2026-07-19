@@ -230,6 +230,22 @@ CREATE TABLE IF NOT EXISTS triage_sessions (
     created_at  REAL NOT NULL
 );
 
+-- Personalized plan of care set by the clinician; patient-facing tasks are
+-- checkable and persist.
+CREATE TABLE IF NOT EXISTS care_plan_items (
+    id           TEXT PRIMARY KEY,
+    patient_id   TEXT NOT NULL REFERENCES patient_profiles(id),
+    category     TEXT NOT NULL,   -- goal | task | treatment | followup
+    title        TEXT NOT NULL,
+    detail       TEXT DEFAULT '',
+    status       TEXT NOT NULL DEFAULT 'todo',  -- todo|done (tasks) / scheduled|in_progress|completed (treatment)
+    due          TEXT,
+    author       TEXT,
+    sort         INTEGER NOT NULL DEFAULT 0,
+    updated_at   REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_careplan_patient ON care_plan_items(patient_id, category, sort);
+
 CREATE TABLE IF NOT EXISTS patient_visits (
     id             TEXT PRIMARY KEY,
     patient_id     TEXT NOT NULL REFERENCES patient_profiles(id),

@@ -7,7 +7,7 @@
     view: "home",          // home | patient | visit | provider
     ptScreen: "home",      // home | triage | schedule | records | billing | messages
     // real front-door data, loaded from the backend
-    pdata: { me: null, appointments: [], bills: null, records: null, messages: [] },
+    pdata: { me: null, appointments: [], bills: null, records: null, messages: [], careplan: null },
     triageInput: "",
     triageResult: null,
     triageBusy: false,
@@ -43,7 +43,7 @@
     back: `<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
     grid: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>`,
   };
-  const dfdIcon = k => ({ video: I.video, stethoscope: I.stethoscope, calendar: I.calendar, chat: I.chat, folder: I.folder, card: I.card })[k] || I.grid;
+  const dfdIcon = k => ({ video: I.video, stethoscope: I.stethoscope, calendar: I.calendar, chat: I.chat, folder: I.folder, card: I.card, heart: I.heart })[k] || I.grid;
   const esc = s => (s == null ? "" : String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
 
   // Hash-based routing so the browser Back/Forward buttons work. All navigation
@@ -97,16 +97,17 @@
   // All screens read live backend state; every action mutates it for real.
 
   async function loadPatient() {
-    const [me, appointments, bills, records, messages] = await Promise.all([
-      PAPI.me(), PAPI.appointments(), PAPI.bills(), PAPI.records(), PAPI.messages(),
+    const [me, appointments, bills, records, messages, careplan] = await Promise.all([
+      PAPI.me(), PAPI.appointments(), PAPI.bills(), PAPI.records(), PAPI.messages(), PAPI.careplan(),
     ]);
-    state.pdata = { me, appointments, bills, records, messages };
+    state.pdata = { me, appointments, bills, records, messages, careplan };
   }
 
   const NAV = [
-    { k: "home", label: "Home" }, { k: "triage", label: "Symptom Checker" },
-    { k: "schedule", label: "Visits" }, { k: "messages", label: "Messages" },
-    { k: "records", label: "Records" }, { k: "billing", label: "Billing" },
+    { k: "home", label: "Home" }, { k: "careplan", label: "Care Plan" },
+    { k: "triage", label: "Symptom Checker" }, { k: "schedule", label: "Visits" },
+    { k: "messages", label: "Messages" }, { k: "records", label: "Records" },
+    { k: "billing", label: "Billing" },
   ];
 
   function patientView() {
@@ -125,6 +126,7 @@
   }
 
   function patientScreen() {
+    if (state.ptScreen === "careplan") return careplanScreen();
     if (state.ptScreen === "triage") return triageScreen();
     if (state.ptScreen === "records") return recordsScreen();
     if (state.ptScreen === "billing") return billingScreen();
@@ -133,16 +135,60 @@
     return frontDoor();
   }
 
+  function careplanScreen() {
+    const cp = state.pdata.careplan || { items: {}, tasks_done: 0, tasks_total: 0 };
+    const g = cp.items || {};
+    const pct = cp.tasks_total ? Math.round((cp.tasks_done / cp.tasks_total) * 100) : 0;
+    const statusPill = s => {
+      const map = { scheduled: ["Scheduled", "routine"], in_progress: ["In progress", "running"], completed: ["Completed", "acknowledged"] };
+      const [label, cls] = map[s] || [s, "low"];
+      return `<span class="pill pill--${cls}">${label}</span>`;
+    };
+    return `<div class="page"><div class="page-title">Your Care Plan</div>
+      <div class="card" style="margin-bottom:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;">
+          <div class="side-panel__h" style="margin:0;">Self-care progress</div>
+          <div class="act-sub">${cp.tasks_done} of ${cp.tasks_total} done</div>
+        </div>
+        <div class="cp-bar"><div class="cp-bar__fill" style="width:${pct}%;"></div></div>
+        <div class="act-sub" style="margin-top:8px;">Set by ${esc(cp.author || "your care team")} · LUMINA Dental</div>
+      </div>
+
+      ${(g.goal || []).length ? `<div class="section-h" style="margin-top:0;">Goals</div>
+        ${(g.goal || []).map(x => `<div class="cp-goal"><div class="cp-goal__t">${esc(x.title)}</div><div class="act-sub">${esc(x.detail)}</div></div>`).join("")}` : ""}
+
+      <div class="section-h">My tasks</div>
+      <div class="list-card">
+        ${(g.task || []).map(x => `
+          <div class="cp-task ${x.status === "done" ? "is-done" : ""}" data-task="${x.id}">
+            <span class="cp-check ${x.status === "done" ? "is-on" : ""}"></span>
+            <div><div class="li-title">${esc(x.title)}</div><div class="li-sub">${esc(x.detail)}${x.due ? " · " + esc(x.due) : ""}</div></div>
+          </div>`).join("") || `<div class="list-item"><div class="li-sub">No tasks assigned.</div></div>`}
+      </div>
+
+      <div class="section-h">Treatment plan</div>
+      <div class="list-card">
+        ${(g.treatment || []).map(x => `<div class="list-item"><div><div class="li-title">${esc(x.title)}</div><div class="li-sub">${esc(x.detail)}${x.due ? " · " + esc(x.due) : ""}</div></div>${statusPill(x.status)}</div>`).join("") || `<div class="list-item"><div class="li-sub">No treatments planned.</div></div>`}
+      </div>
+
+      ${(g.followup || []).length ? `<div class="section-h">Follow-up</div>
+      <div class="list-card">
+        ${(g.followup || []).map(x => `<div class="list-item"><div><div class="li-title">${esc(x.title)}</div><div class="li-sub">${esc(x.detail)}${x.due ? " · " + esc(x.due) : ""}</div></div>${statusPill(x.status)}</div>`).join("")}
+      </div>` : ""}
+    </div>`;
+  }
+
   function frontDoor() {
     const me = state.pdata.me || { name: "", care_team: [] };
     const ready = state.pdata.appointments.find(a => a.status === "ready");
     const balance = ((state.pdata.bills && state.pdata.bills.balance_due_cents) || 0) / 100;
+    const cp = state.pdata.careplan;
     const actions = [
       { key: "visit", icon: "video", label: "Start a Video Visit", sub: "See a provider now", accent: true },
+      { key: "careplan", icon: "heart", label: "Care Plan", sub: cp ? `${cp.tasks_done}/${cp.tasks_total} tasks done` : "Your plan of care" },
       { key: "triage", icon: "stethoscope", label: "Symptom Checker", sub: "Real-time care advice" },
       { key: "schedule", icon: "calendar", label: "Schedule a Visit", sub: "Book an appointment" },
       { key: "messages", icon: "chat", label: "Messages", sub: `${state.pdata.messages.length} in thread` },
-      { key: "records", icon: "folder", label: "Health Records", sub: "Results, meds, vitals" },
       { key: "billing", icon: "card", label: "Billing", sub: balance > 0 ? `$${balance.toFixed(2)} due` : "Nothing due" },
     ];
     const journey = ["Pre-Visit", "Visit Prep", "In Service", "Follow-Up"].map((s, i) =>
@@ -326,6 +372,12 @@
       state.triageResult = null; navHash("patient/messages");
     });
     app.querySelector("[data-call911]")?.addEventListener("click", () => alert("In a real deployment this dials emergency services. Call 911."));
+
+    // care plan — real task toggle (persists)
+    app.querySelectorAll("[data-task]").forEach(el => el.addEventListener("click", async () => {
+      await PAPI.toggleTask(el.dataset.task);
+      state.pdata.careplan = await PAPI.careplan(); render();
+    }));
 
     // billing — real pay
     app.querySelector("[data-pay]")?.addEventListener("click", async e => {
