@@ -88,12 +88,24 @@
     state.pdata = { me, appointments, bills, records, messages };
   }
 
+  const NAV = [
+    { k: "home", label: "Home" }, { k: "triage", label: "Symptom Checker" },
+    { k: "schedule", label: "Visits" }, { k: "messages", label: "Messages" },
+    { k: "records", label: "Records" }, { k: "billing", label: "Billing" },
+  ];
+
   function patientView() {
-    return `<div class="stage-phone">
-      <a class="exit-chip" data-home>${I.back} 1VE</a>
-      <div class="phone"><div class="phone__notch"></div>
-        <div class="phone__screen" id="ptScreen">${patientScreen()}</div>
-      </div>
+    const me = state.pdata.me || { name: "" };
+    return `<div class="portal">
+      <header class="portal__bar">
+        <span class="portal__brand mark">${I.brand}<span class="mark__word">ANDOR</span></span>
+        <nav class="portal__nav">
+          ${NAV.map(n => `<button class="navlink ${state.ptScreen === n.k ? "is-active" : ""}" data-nav="${n.k}">${n.label}</button>`).join("")}
+        </nav>
+        <div class="portal__me"><span class="avatar">${initials(me.name)}</span><span class="portal__me-name">${esc(me.name)}</span></div>
+        <span class="portal__exit" data-home>${I.back} Exit</span>
+      </header>
+      <main class="portal__main" id="ptScreen">${patientScreen()}</main>
     </div>`;
   }
 
@@ -113,67 +125,78 @@
     const actions = [
       { key: "visit", icon: "video", label: "Start a Video Visit", sub: "See a provider now", accent: true },
       { key: "triage", icon: "stethoscope", label: "Symptom Checker", sub: "Real-time care advice" },
-      { key: "schedule", icon: "calendar", label: "Schedule", sub: "Book an appointment" },
+      { key: "schedule", icon: "calendar", label: "Schedule a Visit", sub: "Book an appointment" },
       { key: "messages", icon: "chat", label: "Messages", sub: `${state.pdata.messages.length} in thread` },
       { key: "records", icon: "folder", label: "Health Records", sub: "Results, meds, vitals" },
-      { key: "billing", icon: "card", label: "Pay a Bill", sub: balance > 0 ? `$${balance.toFixed(2)} due` : "Nothing due" },
+      { key: "billing", icon: "card", label: "Billing", sub: balance > 0 ? `$${balance.toFixed(2)} due` : "Nothing due" },
     ];
+    const journey = ["Pre-Visit", "Visit Prep", "In Service", "Follow-Up"].map((s, i) =>
+      `<div class="journey__step ${i < 1 ? "done" : i === 1 ? "active" : ""}"><div class="journey__line"></div><div class="journey__dot">${i < 1 ? "✓" : i + 1}</div><div class="journey__label">${s}</div></div>`).join("");
+    const recent = (state.pdata.messages || []).slice(-2).reverse();
     return `
-      <div class="pt-head">
-        <div class="pt-head__row">
-          <div><div class="pt-head__hi">Welcome back,</div><div class="pt-head__name">${esc(me.name.split(" ")[0] || "")}</div></div>
-          <span class="avatar">${initials(me.name)}</span>
-        </div>
-        <div class="pt-search">${I.search}<span>Search symptoms, care, records…</span></div>
-      </div>
-      <div class="pt-body">
-        ${ready ? `
-        <div class="appt-card">
-          <span class="appt-card__tag">${I.video} ${esc(ready.kind)} · ready to join</span>
-          <div class="appt-card__when">${esc(ready.when_text)}</div>
-          <div class="appt-card__who">${esc(ready.provider)} · ${esc(ready.specialty)}</div>
-          <div class="appt-card__reason">${esc(ready.reason)}</div>
-          <button class="btn btn--primary btn--block" data-join="${ready.id}">Join video visit</button>
-          <div class="journey" style="margin-top:16px;">
-            ${["Pre-Visit", "Visit Prep", "In Service", "Follow-Up"].map((s, i) =>
-              `<div class="journey__step ${i < 1 ? "done" : i === 1 ? "active" : ""}"><div class="journey__line"></div><div class="journey__dot">${i < 1 ? "✓" : i + 1}</div><div class="journey__label">${s}</div></div>`).join("")}
+      <div class="portal-welcome">Welcome back,<b>${esc(me.name.split(" ")[0] || "")}</b></div>
+      <div class="home-grid">
+        <div class="home-main">
+          ${ready ? `
+            <div class="hero">
+              <span class="hero__tag">${I.video} ${esc(ready.kind)} · ready to join</span>
+              <div class="hero__grid">
+                <div>
+                  <div class="hero__when">${esc(ready.when_text)}</div>
+                  <div class="hero__who">${esc(ready.provider)} · ${esc(ready.specialty)}</div>
+                  <div class="hero__reason">${esc(ready.reason)}</div>
+                  <button class="btn btn--ghost" data-join="${ready.id}">Join video visit</button>
+                </div>
+                <div class="journey">${journey}</div>
+              </div>
+            </div>` : `
+            <div class="hero-empty">
+              <div class="side-panel__h">No visit ready to join</div>
+              <div class="act-sub" style="margin-bottom:14px;">Book a visit and it will appear here when it's time.</div>
+              <button class="btn btn--primary" data-act="schedule">Schedule a visit</button>
+            </div>`}
+
+          <div class="section-h">How can we help?</div>
+          <div class="actions-grid">
+            ${actions.map(a => `
+              <button class="action-card ${a.accent ? "action-card--accent" : ""}" data-act="${a.key}">
+                <span class="act-ico">${dfdIcon(a.icon)}</span>
+                <span class="act-label">${esc(a.label)}</span>
+                <span class="act-sub">${esc(a.sub)}</span>
+              </button>`).join("")}
           </div>
-        </div>` : `<div class="appt-card"><div class="li-sub">No visit ready to join.</div>
-          <button class="btn btn--primary btn--block" style="margin-top:12px;" data-dfd="schedule">Schedule a visit</button></div>`}
-
-        <div class="pt-section-title">How can we help?</div>
-        <div class="dfd-grid">
-          ${actions.map(a => `
-            <button class="dfd-tile ${a.accent ? "dfd-tile--accent" : ""}" data-dfd="${a.key}">
-              <span class="dfd-ico">${dfdIcon(a.icon)}</span>
-              <span class="dfd-label">${esc(a.label)}</span>
-              <span class="dfd-sub">${esc(a.sub)}</span>
-            </button>`).join("")}
         </div>
 
-        <div class="pt-section-title">Your care team</div>
-        <div class="team-row">
-          ${(me.care_team || []).map(m => `
-            <div class="team-chip"><span class="avatar">${esc(m.avatar)}<span class="dot-online"></span></span>
-              <div class="team-chip__name">${esc(m.name)}</div><div class="team-chip__role">${esc(m.role)}</div></div>`).join("")}
-        </div>
+        <aside class="home-side">
+          <div class="side-panel">
+            <div class="side-panel__h">Your care team</div>
+            ${(me.care_team || []).map(m => `
+              <div class="team-item"><span class="avatar">${esc(m.avatar)}<span class="dot-online"></span></span>
+                <div><div class="team-item__name">${esc(m.name)}</div><div class="team-item__role">${esc(m.role)}</div></div></div>`).join("")}
+          </div>
+          <div class="side-panel">
+            <div class="side-panel__h">Recent messages</div>
+            ${recent.length ? recent.map(m => `<div class="team-item" style="align-items:flex-start;"><div><div class="team-item__name">${esc(m.from_role === "patient" ? "You" : m.with_whom)}</div><div class="team-item__role">${esc(m.body.slice(0, 60))}${m.body.length > 60 ? "…" : ""}</div></div></div>`).join("")
+              : `<div class="act-sub">No messages yet.</div>`}
+            <button class="btn btn--ghost" style="margin-top:12px;width:100%;" data-act="messages">Open messages</button>
+          </div>
+        </aside>
       </div>`;
   }
 
   function triageScreen() {
     const r = state.triageResult;
+    let inner;
     if (state.triageBusy) {
-      return `${subHead("Symptom Checker")}
-        <div class="triage-result lvl-video"><div class="waiting__ring" style="width:84px;height:84px;margin:20px auto;"></div>
+      inner = `<div class="triage-result lvl-video"><div class="waiting__ring" style="width:84px;height:84px;margin:10px auto 20px;"></div>
         <div class="triage-result__title" style="font-size:18px;">Reviewing your symptoms…</div>
         <div class="triage-result__body">Our clinical model is assessing what you described.</div></div>`;
-    }
-    if (r) {
+    } else if (r) {
       const map = {
         emergency: { lvl: "emergency", ico: I.warn, cta: `<button class="btn btn--danger btn--block" data-call911>Call 911</button>` },
         video: { lvl: "video", ico: I.video, cta: `<button class="btn btn--primary btn--block" data-triage-visit>Start video visit</button>` },
         evisit: { lvl: "evisit", ico: I.doc, cta: `<button class="btn btn--primary btn--block" data-triage-evisit>Send e-visit to care team</button>` },
-        self_care: { lvl: "evisit", ico: I.heart, cta: `<button class="btn btn--ghost btn--block" data-pt="home">Got it</button>` },
+        self_care: { lvl: "evisit", ico: I.heart, cta: `<button class="btn btn--ghost btn--block" data-nav="home">Got it</button>` },
         unavailable: { lvl: "evisit", ico: I.doc, cta: `<button class="btn btn--primary btn--block" data-triage-evisit>Message care team</button>` },
       };
       const m = map[r.disposition] || map.video;
@@ -182,40 +205,35 @@
       const src = r.source === "llm"
         ? `<div class="triage-src">Assessed by 1VE clinical model${r.model ? " · " + esc(r.model) : ""}</div>`
         : `<div class="triage-src triage-src--warn">Automated triage unavailable — routed to a human</div>`;
-      return `${subHead("Symptom Checker")}
-        <div class="triage-result lvl-${m.lvl}">
+      inner = `<div class="triage-result lvl-${m.lvl}">
           <div class="triage-result__icon">${m.ico}</div>
           <div class="triage-result__title">${esc(title)}</div>
           <div class="triage-result__body">${esc(r.reasoning || r.recommended_action || "")}</div>
-          ${flags}
-          ${m.cta}
+          ${flags}${m.cta}
           <button class="btn btn--ghost btn--block" style="margin-top:10px;" data-triage-restart>Start over</button>
-          ${src}
-        </div>`;
-    }
-    return `${subHead("Symptom Checker")}
-      <div class="triage">
-        <div class="triage__q">What's bothering you today?</div>
-        <div class="li-sub" style="margin:0 4px 12px;">Describe your symptoms in your own words. A clinical model will assess urgency and route you to the right level of care.</div>
+          ${src}</div>`;
+    } else {
+      inner = `<div class="triage__q">What's bothering you today?</div>
+        <div class="act-sub" style="margin:0 0 14px;">Describe your symptoms in your own words. A clinical model assesses urgency and routes you to the right level of care.</div>
         <textarea id="symInput" class="triage-textarea" rows="5" placeholder="e.g. I've had a cough and mild fever for two days, no chest pain">${esc(state.triageInput)}</textarea>
-        <button class="btn btn--primary btn--block" style="margin-top:14px;" id="symGo">Get care advice</button>
-      </div>`;
+        <button class="btn btn--primary btn--block" style="margin-top:14px;" id="symGo">Get care advice</button>`;
+    }
+    return `<div class="page"><div class="page-title">Symptom Checker</div><div class="card">${inner}</div></div>`;
   }
 
   function recordsScreen() {
-    const rec = state.pdata.records || { records: { vital: [], result: [], med: [] } };
+    const rec = state.pdata.records || { records: {} };
     const g = rec.records || {};
     const listOf = arr => `<div class="list-card">${(arr || []).map(x => `<div class="list-item"><div><div class="li-title">${esc(x.name)}</div><div class="li-sub">${esc(x.value || "")}${x.taken_at ? " · " + esc(x.taken_at) : ""}</div></div>${I.chev}</div>`).join("") || `<div class="list-item"><div class="li-sub">None on file.</div></div>`}</div>`;
-    return `${subHead("Health Records")}
-      <div class="pt-body" style="padding-top:16px;">
-        <div class="pt-section-title" style="margin-top:0;">Vitals</div>
-        <div class="vitals-grid">
-          ${(g.vital || []).map(v => `<div class="vital"><div class="vital__n">${esc((v.value || "").split(" ")[0])}</div><div class="vital__l">${esc(v.name)}</div></div>`).join("")}
-        </div>
-        <div class="pt-section-title">Recent results</div>${listOf(g.result)}
-        <div class="pt-section-title">Medications</div>${listOf(g.med)}
-        <div class="ehr-note">${rec.ehr_connected ? "" : "⚠ " + esc(rec.source_note || "Live EHR sync is not connected.")}</div>
-      </div>`;
+    return `<div class="page"><div class="page-title">Health Records</div>
+      <div class="section-h" style="margin-top:0;">Vitals</div>
+      <div class="vitals-grid">
+        ${(g.vital || []).map(v => `<div class="vital"><div class="vital__n">${esc((v.value || "").split(" ")[0])}</div><div class="vital__l">${esc(v.name)}</div></div>`).join("")}
+      </div>
+      <div class="section-h">Recent results</div>${listOf(g.result)}
+      <div class="section-h">Medications</div>${listOf(g.med)}
+      <div class="ehr-note">${rec.ehr_connected ? "" : "⚠ " + esc(rec.source_note || "Live EHR sync is not connected.")}</div>
+    </div>`;
   }
 
   function billingScreen() {
@@ -223,72 +241,69 @@
     const bal = (b.balance_due_cents || 0) / 100;
     const due = b.bills.filter(x => x.status === "due");
     const paid = b.bills.filter(x => x.status === "paid");
-    return `${subHead("Pay a Bill")}
-      <div class="pt-body" style="padding-top:16px;">
-        <div class="appt-card" style="margin-top:0;text-align:center;">
-          <div class="li-sub">Balance due</div>
-          <div style="font-size:38px;font-weight:700;color:var(--deep);margin:6px 0;">$${bal.toFixed(2)}</div>
-          <div class="li-sub">${esc((state.pdata.me || {}).plan || "")}</div>
-          ${due.length ? `<button class="btn btn--primary btn--block" style="margin-top:16px;" data-pay="${due[0].id}">Pay $${(due[0].amount_cents / 100).toFixed(2)}</button>`
-            : `<div style="margin-top:14px;color:var(--green);font-weight:600;">You're all paid up ✓</div>`}
-        </div>
-        ${due.length ? `<div class="pt-section-title">Open charges</div><div class="list-card">${due.map(x => `<div class="list-item"><div><div class="li-title">${esc(x.description)}</div><div class="li-sub">$${(x.amount_cents / 100).toFixed(2)} · due</div></div>${I.chev}</div>`).join("")}</div>` : ""}
-        <div class="pt-section-title">Paid</div>
-        <div class="list-card">${paid.length ? paid.map(x => `<div class="list-item"><div><div class="li-title">${esc(x.description)}</div><div class="li-sub">$${(x.amount_cents / 100).toFixed(2)} · paid</div></div>${I.chev}</div>`).join("") : `<div class="list-item"><div class="li-sub">No paid charges yet.</div></div>`}</div>
-        <div class="ehr-note">⚠ No external payment processor is connected — payments update your 1VE ledger only.</div>
-      </div>`;
+    return `<div class="page"><div class="page-title">Billing</div>
+      <div class="card card--center">
+        <div class="act-sub">Balance due</div>
+        <div style="font-size:40px;font-weight:700;color:var(--deep);margin:6px 0;">$${bal.toFixed(2)}</div>
+        <div class="act-sub">${esc((state.pdata.me || {}).plan || "")}</div>
+        ${due.length ? `<button class="btn btn--primary" style="margin-top:16px;" data-pay="${due[0].id}">Pay $${(due[0].amount_cents / 100).toFixed(2)}</button>`
+          : `<div style="margin-top:14px;color:var(--green);font-weight:600;">You're all paid up ✓</div>`}
+      </div>
+      ${due.length ? `<div class="section-h">Open charges</div><div class="list-card">${due.map(x => `<div class="list-item"><div><div class="li-title">${esc(x.description)}</div><div class="li-sub">$${(x.amount_cents / 100).toFixed(2)} · due</div></div>${I.chev}</div>`).join("")}</div>` : ""}
+      <div class="section-h">Paid</div>
+      <div class="list-card">${paid.length ? paid.map(x => `<div class="list-item"><div><div class="li-title">${esc(x.description)}</div><div class="li-sub">$${(x.amount_cents / 100).toFixed(2)} · paid</div></div>${I.chev}</div>`).join("") : `<div class="list-item"><div class="li-sub">No paid charges yet.</div></div>`}</div>
+      <div class="ehr-note">⚠ No external payment processor is connected — payments update your 1VE ledger only.</div>
+    </div>`;
   }
 
   function scheduleScreen() {
     const appts = state.pdata.appointments.filter(a => a.status !== "cancelled");
-    return `${subHead("Schedule")}
-      <div class="pt-body" style="padding-top:16px;">
-        <div class="pt-section-title" style="margin-top:0;">Upcoming</div>
-        <div class="list-card">
-          ${appts.length ? appts.map(a => `<div class="list-item"><div><div class="li-title">${esc(a.kind)} · ${esc(a.provider)}</div><div class="li-sub">${esc(a.when_text)} · ${esc(a.reason)}</div></div>${I.chev}</div>`).join("") : `<div class="list-item"><div class="li-sub">No upcoming appointments.</div></div>`}
-        </div>
-        <div class="pt-section-title">Book new</div>
-        <div class="list-card">
-          ${["Primary Care", "Cardiology", "Dermatology", "Behavioral Health"].map(s =>
-            `<div class="list-item" data-book="${esc(s)}"><div class="li-title">${s}</div>${I.chev}</div>`).join("")}
-        </div>
-        <div class="li-sub" style="margin-top:10px;">Booking creates a real appointment on your account.</div>
-      </div>`;
+    return `<div class="page"><div class="page-title">Visits</div>
+      <div class="section-h" style="margin-top:0;">Upcoming</div>
+      <div class="list-card">
+        ${appts.length ? appts.map(a => `<div class="list-item"><div><div class="li-title">${esc(a.kind)} · ${esc(a.provider)}</div><div class="li-sub">${esc(a.when_text)} · ${esc(a.reason)}</div></div>${I.chev}</div>`).join("") : `<div class="list-item"><div class="li-sub">No upcoming appointments.</div></div>`}
+      </div>
+      <div class="section-h">Book new</div>
+      <div class="list-card">
+        ${["Primary Care", "Cardiology", "Dermatology", "Behavioral Health"].map(s =>
+          `<div class="list-item" data-book="${esc(s)}"><div class="li-title">${s}</div>${I.chev}</div>`).join("")}
+      </div>
+      <div class="act-sub" style="margin-top:10px;">Booking creates a real appointment on your account.</div>
+    </div>`;
   }
 
   function messagesScreen() {
     const msgs = state.pdata.messages || [];
     const team = (state.pdata.me || {}).care_team || [];
     const to = team[1] || team[0] || { name: "Care team" };
-    return `${subHead("Messages")}
-      <div class="pt-body" style="padding-top:16px;">
+    return `<div class="page"><div class="page-title">Messages</div>
+      <div class="card">
         <div class="msg-thread">
-          ${msgs.length ? msgs.map(m => `<div class="tmsg tmsg--${m.from_role === "patient" ? "me" : "them"}"><div class="tmsg__name">${esc(m.from_role === "patient" ? "You" : m.with_whom)}</div>${esc(m.body)}</div>`).join("") : `<div class="li-sub">No messages yet. Start a conversation with your care team.</div>`}
+          ${msgs.length ? msgs.map(m => `<div class="tmsg tmsg--${m.from_role === "patient" ? "me" : "them"}"><div class="tmsg__name">${esc(m.from_role === "patient" ? "You" : m.with_whom)}</div>${esc(m.body)}</div>`).join("") : `<div class="act-sub">No messages yet. Start a conversation with your care team.</div>`}
         </div>
         <div class="msg-compose">
           <input id="msgInput" placeholder="Message ${esc(to.name)}…">
           <button class="btn btn--primary" id="msgSend" data-to="${esc(to.name)}">Send</button>
         </div>
-      </div>`;
+      </div>
+    </div>`;
   }
-
-  const subHead = title => `<div class="sub-head"><button class="sub-head__back" data-pt="home">${I.back}</button><div class="sub-head__title">${esc(title)}</div></div>`;
 
   function bindPatient() {
     app.querySelector("[data-home]")?.addEventListener("click", () => go("home"));
-    app.querySelectorAll("[data-dfd]").forEach(b => b.addEventListener("click", async () => {
-      const k = b.dataset.dfd;
+    // nav + action cards both switch section; "visit" starts a real visit
+    const gotoSection = k => {
       if (k === "visit") return startRealVisit();
-      state.ptScreen = { triage: "triage", schedule: "schedule", messages: "messages", records: "records", billing: "billing" }[k] || "home";
+      state.ptScreen = k;
       if (k === "triage") { state.triageResult = null; state.triageInput = ""; }
       render();
-    }));
+    };
+    app.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => gotoSection(b.dataset.nav)));
+    app.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => gotoSection(b.dataset.act)));
     app.querySelector("[data-join]")?.addEventListener("click", () => startRealVisit(app.querySelector("[data-join]").dataset.join));
-    app.querySelectorAll("[data-pt]").forEach(b => b.addEventListener("click", () => { state.ptScreen = b.dataset.pt; render(); }));
 
     // triage — real LLM
-    const go = app.querySelector("#symGo");
-    if (go) go.addEventListener("click", runRealTriage);
+    app.querySelector("#symGo")?.addEventListener("click", runRealTriage);
     app.querySelector("[data-triage-restart]")?.addEventListener("click", () => { state.triageResult = null; state.triageInput = ""; render(); });
     app.querySelector("[data-triage-visit]")?.addEventListener("click", () => startRealVisit());
     app.querySelector("[data-triage-evisit]")?.addEventListener("click", async () => {
@@ -301,8 +316,7 @@
 
     // billing — real pay
     app.querySelector("[data-pay]")?.addEventListener("click", async e => {
-      const id = e.currentTarget.dataset.pay;
-      e.currentTarget.textContent = "Processing…";
+      const id = e.currentTarget.dataset.pay; e.currentTarget.textContent = "Processing…";
       await PAPI.pay(id); state.pdata.bills = await PAPI.bills(); render();
     });
 
@@ -500,7 +514,7 @@
   async function render() {
     if (state.view === "patient") {
       try { await loadPatient(); }
-      catch (e) { app.innerHTML = `<div class="stage-phone"><div class="phone"><div class="phone__screen"><div style="padding:40px;color:#6b7a80;">Couldn't reach the 1VE backend.<br><br><a class="launch__go" data-home style="cursor:pointer;">← Back</a></div></div></div></div>`; app.querySelector("[data-home]")?.addEventListener("click", () => go("home")); return; }
+      catch (e) { app.innerHTML = `<div class="portal"><div class="portal__main"><div class="card">Couldn't reach the 1VE backend.<br><br><a class="launch__go" data-home style="cursor:pointer;">← Back</a></div></div></div>`; app.querySelector("[data-home]")?.addEventListener("click", () => go("home")); return; }
       app.innerHTML = patientView(); bindPatient();
     }
     else if (state.view === "visit") { app.innerHTML = visitView(); bindVisit(); }
