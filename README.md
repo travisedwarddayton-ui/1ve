@@ -1,30 +1,87 @@
-# 1VE — 1Virtual Experience admin UI
+# 1VE — 1Virtual Experience
 
-Rebuild of the Andor Health virtual-care collaboration platform admin console,
-styled after the product screenshots in the "Andor Health OH Slides" deck
-(extracted at `~/andor-dbc/slides/ppt/media/`, slides 64–77).
+A rebuild of the Andor Health virtual-care collaboration platform: taxonomy-driven
+role/team administration plus an event-driven clinical **messaging & escalation
+engine**. Modeled on the Andor product deck (admin screens on slides 64–77, the
+multi-region architecture DFD on slide 9).
 
-Dependency-free static SPA — no build step.
+## What it does
+
+A clinical trigger (a critical lab result, an admission, etc.) is matched to
+subscribed **messages**, and each match starts an **escalation** that walks a
+configured ladder — dispatching outreach to the on-call holder of each role,
+waiting the configured gap, and escalating to the next role until someone
+**acknowledges** or the ladder is exhausted. Every outreach, acknowledgement,
+and step advance is written to an audit trail (the "Message History" tab).
 
 ```
-index.html       shell: top bar (ANDOR brand), left icon rail, stage
-css/style.css    design tokens + all component styles (palette in header comment)
-js/data.js       mock data (sites, departments, roles, users, teams, triggers)
-js/app.js        views + interactions (hash-routed)
+Trigger (Labs/Admission/…)  ->  match messages  ->  start escalation
+   -> resolve on-call role holder -> dispatch outreach -> wait gap
+      -> retry N times -> escalate to next role -> … -> ack | exhausted
 ```
 
-Run: `python3 -m http.server 8112` in this directory → http://localhost:8112
+## Architecture
 
-Routes (also used by headless screenshot checks):
-- `#roles` — Sites → Departments → Roles drill-down; Add opens the New Role modal
-- `#roles/modal` — New Role modal open (test hook)
-- `#teams` — Created/Dynamic Teams card grid
-- `#messaging` — New Message panel + trigger → configure → outreach escalation flow
-- `#messaging/trigger` — trigger dropdown open (test hook)
+- **Frontend** — dependency-free SPA (`index.html`, `css/`, `js/`). API-driven;
+  three sections: Roles (scope-first Site→Department→Role), Teams (grid + 4-pane
+  builder), Messaging (trigger→configure→escalation ladder + live history).
+- **Backend** — FastAPI (`backend/app/`). Serves the API under `/api` and the SPA
+  at `/`. SQLite operational store (`db.py`), normalized on the Andor taxonomy so
+  it lifts to Postgres unchanged. Idempotent writes and seed.
+- **Escalation engine** — the ladder is a real **LangGraph `StateGraph`**
+  (`backend/app/escalation/graph.py`): `resolve → dispatch → wait → route`
+  (retry / advance / ack / exhausted). Runs per-escalation in a daemon thread
+  (`engine.py`); runtime state is persisted so runs **resume after a restart**.
+- **Outreach** — fail-closed adapter (`outreach.py`). Never claims delivery it
+  can't prove: with no channel wired it records `not_delivered` with a reason;
+  set `ONE_VE_OUTREACH_WEBHOOK=<url>` to enable real delivery (Teams/Slack/SMS).
 
-Design tokens (from the screenshots): brand teal `#19b8b0`, ink `#0d4f5c`,
-roles blue `#2f7ee0`, teams orange `#f4791f`, messaging green `#5cb850`,
-success `#6abf4b`, warn `#f4552e`, canvas `#f1f1f4`, chrome `#d9d9de`.
+## Run
 
-Reference checks live in `~/1ve-shots/` (headless Firefox,
-`--profile ~/1ve-shots/ffprof`, snap-safe output paths under $HOME).
+```bash
+cd /mnt/projects/dev/1ve
+python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
+.venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 8112
+# open http://localhost:8112  (or the tailnet IP)
+```
+
+Hosted on this box as the systemd unit `1ve.service` (port 8112, boots the
+FastAPI app; seeds + resumes running escalations on startup).
+
+### Environment
+- `ONE_VE_TIME_SCALE` — seconds of real wait per configured gap-minute (default
+  `3.0`; set `60` for true minute-for-minute). An honest demo accelerator, not a
+  simulation of time.
+- `ONE_VE_OUTREACH_WEBHOOK` — real outreach endpoint. Unset ⇒ fail-closed.
+- `ONE_VE_DB` — SQLite path (default `backend/1ve.db`).
+
+## API (selected)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/sites` `/departments` `/users` | taxonomy |
+| GET/POST | `/api/roles` | roles at a `(site, department)` scope |
+| GET/POST | `/api/teams` | distribution-group teams |
+| GET/POST | `/api/messages` | messages + triggers + escalation ladder |
+| POST | `/api/triggers` | ingest a clinical event → start escalations |
+| GET | `/api/escalations` | live + past runs |
+| POST | `/api/escalations/{id}/ack` | acknowledge (stops escalation) |
+| GET | `/api/history` | outreach audit trail |
+| GET | `/api/stats` | dashboard counters |
+
+## Data model
+
+`organizations → sites`, `departments` (org catalog), `users`; `roles`
+(scoped to site+department) with `role_members`; `teams` composed of
+`team_departments/roles/members`; `messages` with `message_triggers` and
+ordered `escalation_steps`; runtime `trigger_events`, `escalations`, and the
+`outreach_log` audit trail.
+
+## Provenance / safety
+
+Seed data is the fictional MICU scenario from the screenshots — **no PHI**. The
+real Andor data (in the `andor` lakehouse DB) informed the *shapes* only and is
+never bundled here.
+
+Frontend routes double as headless screenshot hooks: `#roles`, `#roles/micu`,
+`#roles/modal`, `#teams`, `#teams/new`, `#messaging`, `#messaging/history`.

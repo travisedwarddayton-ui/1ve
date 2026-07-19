@@ -419,8 +419,52 @@ input, select, textarea { font-family: inherit; font-size: 13px; color: var(--te
 .icon-teams { fill: var(--orange); }
 .icon-msg { fill: var(--green); }
 
+/* ---------- guided empty states ---------- */
+.col--dim { opacity: .5; pointer-events: none; }
+.col--dim .col__add, .col--dim .listcard__row { pointer-events: none; }
+.col__prompt { font-size: 13px; font-weight: 400; color: var(--muted); font-style: italic; margin-left: 10px; }
+.empty-cta {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 48px 30px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  color: var(--muted);
+}
+.empty-cta__icon { opacity: .5; }
+.empty-cta__icon svg { width: 60px; height: 60px; }
+.empty-cta__title { font-size: 18px; font-weight: 700; color: #2b2c31; }
+.empty-cta__sub { max-width: 380px; line-height: 1.55; font-size: 13px; }
+.empty-cta .btn-cta { margin-top: 8px; }
+.tag-occupied { font-size: 11.5px; color: var(--warn); font-weight: 600; font-style: italic; }
+
+/* ---------- live escalations / history ---------- */
+.fire-dept { border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; font-size: 13px; background: #fff; }
+.btn-fire {
+  background: var(--messaging, var(--green)); color: #fff; border-radius: 6px;
+  padding: 8px 16px; font-size: 12.5px; font-weight: 600;
+}
+.btn-fire:hover { filter: brightness(1.05); }
+.esc-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 13px 2px; border-bottom: 1px solid var(--line);
+}
+.esc-item:last-child { border-bottom: 0; }
+.esc-item__name { font-weight: 600; color: #17181c; }
+.esc-status { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 2px 9px; border-radius: 20px; margin-left: 6px; letter-spacing: .03em; }
+.esc-status--running { background: #fff3e6; color: #c85c12; }
+.esc-status--acknowledged { background: #eaf6e6; color: #3f8f2c; }
+.esc-status--exhausted { background: #fbe9e6; color: #c0392b; }
+.btn-ack { background: var(--green); color: #fff; border-radius: 6px; padding: 8px 16px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.btn-ack:hover { filter: brightness(1.05); }
+.esc-done { color: #9a9ca2; font-size: 18px; padding-right: 8px; }
+.hstat { font-weight: 600; }
+.hstat--delivered { color: #3f8f2c; }
+.hstat--not_delivered { color: #c85c12; }
+.hstat--acknowledged { color: var(--blue); }
+.hstat--note { color: var(--muted); }
+
 /* misc */
 .hint { color: var(--muted); font-size: 12.5px; }
+code { background: #eceef1; padding: 1px 6px; border-radius: 4px; font-size: 12px; }
 ::-webkit-scrollbar { width: 10px; }
 ::-webkit-scrollbar-thumb { background: #c9cbd1; border-radius: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
