@@ -14,10 +14,12 @@ from .. import db, triage as triage_mod
 router = APIRouter(prefix="/api/patient")
 ME = "pat_me"   # single seeded patient session (real record; auth is a later layer)
 
+# Care team = the clinicians publicly named by LUMINA Dental Clinic (Barcelona,
+# luminadent.es). The site names only its founder and one doctor (from patient
+# reviews); we do NOT invent additional dentists.
 CARE_TEAM = [
-    {"name": "Dr. Ellen Chen", "role": "Primary Care Physician", "avatar": "EC"},
-    {"name": "Priya Nair, RN", "role": "Care Coordinator", "avatar": "PN"},
-    {"name": "Dr. Marcus Reed", "role": "Cardiology", "avatar": "MR"},
+    {"name": "Svetlana Fedorova", "role": "Founder & Lead Dentist", "avatar": "SF"},
+    {"name": "Dr. Julianna", "role": "Emergency & Trauma Dentistry", "avatar": "DJ"},
 ]
 
 
@@ -29,29 +31,29 @@ def seed():
     if db.one(c.execute("SELECT id FROM patient_profiles WHERE id=?", (ME,))):
         return
     c.execute("INSERT INTO patient_profiles (id,name,dob,mrn,plan,pcp,created_at) VALUES (?,?,?,?,?,?,?)",
-              (ME, "Maria Alvarez", "1984-03-22", "MRN 4820193", "BlueCare PPO", "Dr. Ellen Chen", db.now()))
+              (ME, "Maria Alvarez", "1984-03-22", "MRN 4820193", "Sanitas Dental", "Svetlana Fedorova", db.now()))
     c.execute("""INSERT INTO patient_appointments (id,patient_id,kind,provider,specialty,when_text,reason,status,created_at)
                  VALUES (?,?,?,?,?,?,?,?,?)""",
-              (uid("appt"), ME, "Video Visit", "Dr. Ellen Chen", "Primary Care", "Today, 2:30 PM",
-               "Follow-up — hypertension", "ready", db.now()))
+              (uid("appt"), ME, "Video Visit", "Svetlana Fedorova", "Dentistry", "Today, 2:30 PM",
+               "Check-up & cleaning follow-up", "ready", db.now()))
     c.execute("""INSERT INTO patient_appointments (id,patient_id,kind,provider,specialty,when_text,reason,status,created_at)
                  VALUES (?,?,?,?,?,?,?,?,?)""",
-              (uid("appt"), ME, "In Person", "Dr. Marcus Reed", "Cardiology", "Apr 18, 9:15 AM",
-               "Echocardiogram review", "scheduled", db.now()))
+              (uid("appt"), ME, "In Person", "Dr. Julianna", "Endodontics", "Apr 18, 9:15 AM",
+               "Root canal follow-up", "scheduled", db.now()))
     for desc, cents in [("Visit copay — Mar 28", 4000)]:
         c.execute("INSERT INTO patient_bills (id,patient_id,description,amount_cents,status,created_at) VALUES (?,?,?,?, 'due', ?)",
                   (uid("bill"), ME, desc, cents, db.now()))
     recs = [("vital", "Heart rate", "74 bpm", "today"), ("vital", "Blood pressure", "118/76", "today"),
-            ("vital", "SpO₂", "98%", "today"), ("vital", "Temp", "98.4°F", "today"),
-            ("result", "Lipid panel", "Normal", "Apr 2"), ("result", "CBC", "Normal", "Apr 2"),
-            ("result", "SARS-CoV-2 PCR", "Not detected", "Mar 28"),
-            ("med", "Lisinopril 10mg", "Once daily", None), ("med", "Atorvastatin 20mg", "Nightly", None)]
+            ("vital", "SpO₂", "98%", "today"), ("vital", "Temp", "36.9°C", "today"),
+            ("result", "Panoramic X-ray", "Normal", "Mar 28"), ("result", "Dental cleaning", "Completed", "Jan 12"),
+            ("result", "Cavity screening", "1 watch area", "Jan 12"),
+            ("med", "Fluoride rinse", "Nightly", None), ("med", "Chlorhexidine 0.12%", "2x daily · 10 days", None)]
     for k, n, v, t in recs:
         c.execute("INSERT INTO patient_records (id,patient_id,kind,name,value,taken_at) VALUES (?,?,?,?,?,?)",
                   (uid("rec"), ME, k, n, v, t))
     c.execute("INSERT INTO patient_messages (id,patient_id,with_whom,from_role,body,at) VALUES (?,?,?,?,?,?)",
-              (uid("msg"), ME, "Priya Nair, RN", "care_team",
-               "Hi Maria — your home BP readings look good. Let's review at your visit today.", db.now() - 3600))
+              (uid("msg"), ME, "Svetlana Fedorova", "care_team",
+               "Welcome to LUMINA, Maria! Your check-up and cleaning is coming up — message us here anytime.", db.now() - 3600))
     c.commit()
 
 
