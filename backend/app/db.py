@@ -164,6 +164,83 @@ CREATE TABLE IF NOT EXISTS outreach_log (
     at            REAL NOT NULL
 );
 
+-- ============ Patient-facing (Digital Front Door) ============
+-- Real, persistent, mutable. Actions here change state that survives reloads
+-- and is shared with the provider side. No scripted behavior.
+CREATE TABLE IF NOT EXISTS patient_profiles (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    dob        TEXT,
+    mrn        TEXT,
+    plan       TEXT,
+    pcp        TEXT,
+    created_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS patient_appointments (
+    id         TEXT PRIMARY KEY,
+    patient_id TEXT NOT NULL REFERENCES patient_profiles(id),
+    kind       TEXT NOT NULL,          -- Video Visit | In Person | e-Visit
+    provider   TEXT,
+    specialty  TEXT,
+    when_text  TEXT,
+    reason     TEXT,
+    status     TEXT NOT NULL DEFAULT 'scheduled',  -- scheduled|ready|completed|cancelled
+    created_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS patient_messages (
+    id         TEXT PRIMARY KEY,
+    patient_id TEXT NOT NULL REFERENCES patient_profiles(id),
+    with_whom  TEXT NOT NULL,          -- care-team member name
+    from_role  TEXT NOT NULL,          -- patient | care_team
+    body       TEXT NOT NULL,
+    at         REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS patient_bills (
+    id          TEXT PRIMARY KEY,
+    patient_id  TEXT NOT NULL REFERENCES patient_profiles(id),
+    description TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'due',   -- due|paid
+    created_at  REAL NOT NULL,
+    paid_at     REAL
+);
+
+CREATE TABLE IF NOT EXISTS patient_records (
+    id         TEXT PRIMARY KEY,
+    patient_id TEXT NOT NULL REFERENCES patient_profiles(id),
+    kind       TEXT NOT NULL,          -- result | med | vital
+    name       TEXT NOT NULL,
+    value      TEXT,
+    taken_at   TEXT
+);
+
+CREATE TABLE IF NOT EXISTS triage_sessions (
+    id          TEXT PRIMARY KEY,
+    patient_id  TEXT NOT NULL REFERENCES patient_profiles(id),
+    symptoms    TEXT NOT NULL,
+    disposition TEXT,                  -- emergency|video|evisit|self_care|unavailable
+    urgency     TEXT,
+    reasoning   TEXT,
+    red_flags   TEXT,                  -- JSON array
+    source      TEXT NOT NULL,         -- llm | unavailable
+    model       TEXT,
+    created_at  REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS patient_visits (
+    id             TEXT PRIMARY KEY,
+    patient_id     TEXT NOT NULL REFERENCES patient_profiles(id),
+    appointment_id TEXT REFERENCES patient_appointments(id),
+    status         TEXT NOT NULL DEFAULT 'waiting',  -- waiting|live|completed
+    started_at     REAL NOT NULL,
+    ended_at       REAL
+);
+
+CREATE INDEX IF NOT EXISTS ix_appt_patient  ON patient_appointments(patient_id, status);
+CREATE INDEX IF NOT EXISTS ix_msg_patient    ON patient_messages(patient_id, at);
 CREATE INDEX IF NOT EXISTS ix_roles_scope   ON roles(site_id, department);
 CREATE INDEX IF NOT EXISTS ix_outreach_esc  ON outreach_log(escalation_id, at);
 CREATE INDEX IF NOT EXISTS ix_esc_status    ON escalations(status);

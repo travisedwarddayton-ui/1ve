@@ -170,6 +170,24 @@ img { max-width: 100%; }
 .lvl-evisit .triage-result__icon { background: var(--blue); }
 .triage-result__title { font-size: 21px; font-weight: 700; color: var(--deep); }
 .triage-result__body { color: var(--muted); line-height: 1.6; margin: 12px 0 22px; font-size: 14px; }
+.triage-textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px; font-size: 14.5px; line-height: 1.5; resize: none; outline: none; color: var(--text); }
+.triage-textarea:focus { border-color: var(--teal); }
+.triage-flags { text-align: left; background: #fff5ec; border: 1px solid #f6d9b8; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; }
+.triage-flags__t { font-size: 11.5px; font-weight: 700; color: #c67e0f; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 7px; }
+.triage-flag { display: inline-block; background: #fff; border: 1px solid #f0c896; color: #a5620a; border-radius: 999px; padding: 3px 10px; font-size: 12px; margin: 0 6px 6px 0; }
+.triage-src { font-size: 11.5px; color: var(--muted); margin-top: 14px; }
+.triage-src--warn { color: #c67e0f; }
+.ehr-note { font-size: 11.5px; color: #c67e0f; background: #fff5ec; border-radius: 10px; padding: 10px 12px; margin-top: 18px; line-height: 1.5; }
+.waiting__ring { border: 4px solid rgba(25,184,176,.2); border-top-color: var(--teal); }
+.msg-thread { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; padding: 4px; }
+.tmsg { max-width: 82%; padding: 10px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.45; }
+.tmsg--them { background: #fff; border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 4px; }
+.tmsg--me { background: var(--teal); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.tmsg__name { font-size: 10.5px; opacity: .7; margin-bottom: 2px; }
+.msg-compose { display: flex; gap: 8px; margin-top: 14px; }
+.msg-compose input { flex: 1; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; outline: none; }
+.msg-compose input:focus { border-color: var(--teal); }
+.msg-compose .btn { padding: 12px 18px; }
 
 /* generic patient subpage */
 .sub-head { background: var(--ink); color: #fff; padding: 46px 20px 20px; display: flex; align-items: center; gap: 12px; }

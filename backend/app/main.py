@@ -11,13 +11,14 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, seed
 from .escalation import engine
-from .routers import admin, ops
+from .routers import admin, ops, patient
 
 FRONTEND = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-app = FastAPI(title="1Virtual Experience", version="2.0")
+app = FastAPI(title="1Virtual Experience", version="3.0")
 app.include_router(admin.router)
 app.include_router(ops.router)
+app.include_router(patient.router)
 
 
 @app.get("/api/health")
@@ -29,6 +30,7 @@ def health():
 def _startup():
     db.init_db()
     seed.run()
+    patient.seed()
     resumed = engine.resume_running()
     if resumed:
         print(f"[1ve] resumed {resumed} running escalation(s)")
