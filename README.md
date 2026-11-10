@@ -54,14 +54,25 @@ Trigger (Labs/Admission/…)  ->  match messages  ->  start escalation
 
 ## Run
 
+### Option 1: Docker (recommended)
+
 ```bash
-cd /mnt/projects/dev/1ve
-python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
-.venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 8112
-# open http://localhost:8112  (or the tailnet IP)
+docker compose up -d --build
+# or with plain docker:
+docker build -t 1ve .
+docker run -d -p 8112:8112 -v 1ve-data:/data --name 1ve 1ve
+# open http://localhost:8112
 ```
 
-Hosted on this box as the systemd unit `1ve.service` (port 8112, boots the
+### Option 2: Python virtualenv
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
+.venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 8112
+# open http://localhost:8112
+```
+
+Hosted on deathstar as the systemd unit `1ve.service` (port 8112, boots the
 FastAPI app; seeds + resumes running escalations on startup).
 
 ### Environment

@@ -1,0 +1,15 @@
+services:
+  1ve:
+    build: .
+    container_name: 1ve
+    ports:
+      - "8112:8112"
+    volumes:
+      - 1ve-data:/data
+    environment:
+      - ONE_VE_DB=/data/1ve.db
+      - ONE_VE_TIME_SCALE=3.0
+    restart: unless-stopped
+
+volumes:
+  1ve-data:
