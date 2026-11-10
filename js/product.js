@@ -4,8 +4,12 @@
   const app = document.getElementById("app");
 
   const state = {
-    view: "home",          // home | patient | visit | provider
+    view: "login",         // login | patient | visit
     ptScreen: "home",      // home | triage | schedule | records | billing | messages
+    authenticated: sessionStorage.getItem("1ve_auth") === "true",
+    loginIdentifier: "MRN 4820193",
+    loginPassword: "",
+    loginError: null,
     // real front-door data, loaded from the backend
     pdata: { me: null, appointments: [], bills: null, records: null, messages: [], careplan: null },
     triageInput: "",
@@ -56,41 +60,144 @@
   }
   const go = v => navHash(v);
 
+  function performLogout() {
+    sessionStorage.removeItem("1ve_auth");
+    state.authenticated = false;
+    state.loginError = null;
+    go("login");
+  }
+
   async function route() {
-    const parts = location.hash.replace(/^#/, "").split("/");
-    state.view = ["patient", "visit", "provider"].includes(parts[0]) ? parts[0] : "home";
-    if (state.view === "patient") state.ptScreen = parts[1] || "home";
+    const raw = location.hash.replace(/^#/, "");
+    const parts = raw.split("/");
+    const primary = parts[0];
+
+    if (!state.authenticated) {
+      state.view = "login";
+      if (raw && raw !== "login") {
+        location.hash = "#login";
+        return;
+      }
+      await render();
+      return;
+    }
+
+    // Authenticated
+    if (primary === "visit") {
+      state.view = "visit";
+    } else if (primary === "login" || !primary || primary === "home") {
+      // Default to patient Digital Front Door
+      state.view = "patient";
+      state.ptScreen = "home";
+      location.hash = "#patient";
+      return;
+    } else if (primary === "patient") {
+      state.view = "patient";
+      state.ptScreen = parts[1] || "home";
+    } else {
+      state.view = "patient";
+      state.ptScreen = "home";
+    }
     await render();
   }
 
-  /* ==================== LAUNCHER ==================== */
-  function launcher() {
-    const cards = [
-      { v: "patient", cls: "patient", icon: I.video, t: "Patient · Digital Front Door", d: "The front door to care on any device — start a video visit, check symptoms, schedule, message the care team, view records, and pay a bill." },
-      { v: "visit", cls: "visit", icon: I.stethoscope, t: "Virtual Visit", d: "The telehealth room where patient and provider meet — waiting room, live video, in-visit vitals and chat, and an after-visit summary." },
-      { v: "provider", cls: "provider", icon: I.grid, t: "Care Team Dashboard", d: "The provider command center — virtual visit queue, live escalation alerts, unit census and rounding, all in one view." },
-    ];
+  /* ==================== PATIENT LOGIN ==================== */
+  function loginView() {
     return `
-      <div class="launch">
-        <div class="launch__top">
+      <div class="login-view">
+        <header class="login-top">
           <span class="mark">${I.brand}<span class="mark__word">ANDOR</span></span>
-          <a class="launch__admin" href="admin.html">Admin Console ${I.chev}</a>
-        </div>
-        <div class="launch__hero">
-          <div class="launch__eyebrow">1Virtual Experience™</div>
-          <h1 class="launch__title">One virtual experience,<br><span>every point of care.</span></h1>
-          <p class="launch__sub">A unified digital platform connecting patients, providers, and care teams across the full journey — from the digital front door to the virtual visit to the bedside.</p>
-        </div>
-        <div class="launch__grid">
-          ${cards.map(c => `
-            <button class="launch__card" data-launch="${c.v}">
-              <span class="launch__icon launch__icon--${c.cls}">${c.icon}</span>
-              <span class="launch__ctitle">${c.t}</span>
-              <span class="launch__cdesc">${c.d}</span>
-              <span class="launch__go">Open experience ${I.chev}</span>
-            </button>`).join("")}
-        </div>
+          <span style="font-size: 13px; color: var(--muted); font-weight: 500;">1Virtual Experience™</span>
+        </header>
+        <main class="login-body">
+          <div class="login-box">
+            <div class="login-badge">Digital Front Door</div>
+            <h1 class="login-title">Patient Sign In</h1>
+            <p class="login-subtitle">Sign in to access your appointments, symptom checker, care team messages, and health records.</p>
+
+            ${state.loginError ? `<div class="login-error" style="margin-bottom: 16px;">${esc(state.loginError)}</div>` : ""}
+
+            <form class="login-form" id="loginForm">
+              <div class="form-group">
+                <label class="form-label" for="loginId">Medical Record # (MRN) or Email</label>
+                <input class="form-input" id="loginId" type="text" placeholder="e.g. 4820193 or maria@lumina.health" value="${esc(state.loginIdentifier || "MRN 4820193")}" required autocomplete="username">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="loginPass">Password</label>
+                <input class="form-input" id="loginPass" type="password" placeholder="••••••••" value="${esc(state.loginPassword || "")}" autocomplete="current-password">
+              </div>
+              <div class="login-options">
+                <label><input type="checkbox" id="rememberMe" checked> Remember me</label>
+                <a href="#login" id="forgotPassLink">Forgot password?</a>
+              </div>
+              <button type="submit" class="btn btn--primary" style="width: 100%; justify-content: center; padding: 13px; font-size: 15px;" ${state.busy ? "disabled" : ""}>
+                ${state.busy ? "Signing in…" : "Sign In to Front Door"}
+              </button>
+            </form>
+
+            <div class="login-quick-demo">
+              <div class="demo-hint">Testing or previewing the experience?</div>
+              <button type="button" class="btn btn--demo" id="btnDemoLogin">
+                ⚡ Quick Sign In as Demo Patient (Maria Alvarez)
+              </button>
+            </div>
+          </div>
+        </main>
       </div>`;
+  }
+
+  function bindLogin() {
+    const form = app.querySelector("#loginForm");
+    const demoBtn = app.querySelector("#btnDemoLogin");
+    const idInput = app.querySelector("#loginId");
+    const passInput = app.querySelector("#loginPass");
+    const forgotLink = app.querySelector("#forgotPassLink");
+
+    if (idInput) {
+      idInput.addEventListener("input", e => { state.loginIdentifier = e.target.value; });
+    }
+    if (passInput) {
+      passInput.addEventListener("input", e => { state.loginPassword = e.target.value; });
+    }
+    if (forgotLink) {
+      forgotLink.addEventListener("click", e => {
+        e.preventDefault();
+        alert("Demo environment: Enter any password or click 'Quick Sign In as Demo Patient'.");
+      });
+    }
+
+    const doSubmit = async (ident, pass) => {
+      state.busy = true;
+      state.loginError = null;
+      render();
+      try {
+        await PAPI.login({ identifier: ident, password: pass });
+        state.authenticated = true;
+        sessionStorage.setItem("1ve_auth", "true");
+        state.busy = false;
+        go("patient");
+      } catch (err) {
+        state.busy = false;
+        state.loginError = "Authentication failed. Could not verify patient record.";
+        render();
+      }
+    };
+
+    if (form) {
+      form.addEventListener("submit", async e => {
+        e.preventDefault();
+        const ident = (idInput ? idInput.value : state.loginIdentifier) || "MRN 4820193";
+        const pass = passInput ? passInput.value : state.loginPassword;
+        await doSubmit(ident, pass);
+      });
+    }
+
+    if (demoBtn) {
+      demoBtn.addEventListener("click", async () => {
+        state.loginIdentifier = "MRN 4820193";
+        await doSubmit("MRN 4820193", "demo");
+      });
+    }
   }
 
   /* ==================== PATIENT — DIGITAL FRONT DOOR (real) ==================== */
@@ -119,7 +226,7 @@
           ${NAV.map(n => `<button class="navlink ${state.ptScreen === n.k ? "is-active" : ""}" data-nav="${n.k}">${n.label}</button>`).join("")}
         </nav>
         <div class="portal__me"><span class="avatar">${initials(me.name)}</span><span class="portal__me-name">${esc(me.name)}</span></div>
-        <span class="portal__exit" data-home>${I.back} Exit</span>
+        <button class="portal__exit" data-logout title="Sign Out">${I.back} Sign Out</button>
       </header>
       <main class="portal__main" id="ptScreen">${patientScreen()}</main>
     </div>`;
@@ -351,7 +458,8 @@
   }
 
   function bindPatient() {
-    app.querySelector("[data-home]")?.addEventListener("click", () => go("home"));
+    app.querySelector("[data-logout]")?.addEventListener("click", performLogout);
+    app.querySelector("[data-home]")?.addEventListener("click", performLogout);
     // nav + action cards both switch section; "visit" starts a real visit
     const gotoSection = k => {
       if (k === "visit") return startRealVisit();
@@ -432,7 +540,7 @@
       <div class="waiting__title">${isPt ? "Connecting you with Dr. Chen" : "Bringing in Maria Alvarez"}</div>
       <div class="waiting__sub">${isPt ? "Your provider will join shortly. Please make sure your camera and microphone are enabled." : "The patient is in the virtual waiting room and ready to begin."}</div>
       <button class="btn btn--primary" data-visit-connect>${isPt ? "I'm ready" : "Admit & start visit"}</button>
-      <div style="margin-top:14px;"><a class="launch__go" style="color:#9fc0c4;cursor:pointer;" data-home>Leave</a></div>
+      <div style="margin-top:14px;"><a class="launch__go" style="color:#9fc0c4;cursor:pointer;" data-home>Back to Front Door</a></div>
     </div></div>`;
   }
 
@@ -492,12 +600,12 @@
           <div style="font-size:13px;line-height:1.7;color:#bcd6d9;">• Continue Lisinopril 10mg daily<br>• Home BP log twice daily for 2 weeks<br>• Follow-up video visit in 2 weeks<br>• Labs: BMP in 1 week</div>
         </div>
       </div>
-      <button class="btn btn--primary" data-home>Back to 1VE</button>
+      <button class="btn btn--primary" data-home>Back to Front Door</button>
     </div></div>`;
   }
 
   function bindVisit() {
-    app.querySelector("[data-home]")?.addEventListener("click", () => { resetVisit(); go(state.visitRole === "provider" ? "provider" : "patient"); });
+    app.querySelector("[data-home]")?.addEventListener("click", () => { resetVisit(); go("patient"); });
     app.querySelector("[data-visit-connect]")?.addEventListener("click", () => { state.visitStage = "live"; render(); });
     app.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => { state[b.dataset.toggle] = !state[b.dataset.toggle]; render(); }));
     app.querySelector("[data-end]")?.addEventListener("click", () => { state.visitStage = "summary"; render(); });
@@ -512,81 +620,33 @@
   }
   function resetVisit() { state.visitStage = "waiting"; state.chat = [...VISIT_CHAT]; state.mic = true; state.cam = true; }
 
-  /* ==================== PROVIDER — CARE TEAM DASHBOARD ==================== */
-  function providerView() {
-    const urgent = QUEUE.filter(q => q.acuity === "urgent").length;
-    return `<div class="prov">
-      <div class="prov__top">
-        <span class="mark">${I.brand}<span class="mark__word">ANDOR</span></span>
-        <span class="visit__badge" style="background:var(--wash);color:var(--ink);">Care Team Dashboard</span>
-        <div class="prov__spacer"></div>
-        <a class="launch__admin" data-home style="cursor:pointer;">Exit ${I.chev}</a>
-        <div class="prov__me" style="margin-left:18px;"><span class="avatar">${PROVIDER.avatar}</span><div><div class="prov__me-name">${esc(PROVIDER.name)}</div><div class="prov__me-role">${esc(PROVIDER.role)}</div></div></div>
-      </div>
-      <div class="prov__body">
-        <div class="prov-kpis">
-          <div class="kpi"><div class="kpi__n">${QUEUE.filter(q => q.state === "ready").length}</div><div class="kpi__l">Patients waiting</div></div>
-          <div class="kpi"><div class="kpi__n kpi__n--urgent">${urgent}</div><div class="kpi__l">Urgent</div></div>
-          <div class="kpi"><div class="kpi__n">${ALERTS.filter(a => a.status === "running").length}</div><div class="kpi__l">Active escalations</div></div>
-          <div class="kpi"><div class="kpi__n">${CENSUS.length}</div><div class="kpi__l">Unit census</div></div>
-        </div>
-
-        <div class="panel">
-          <div class="panel__head"><span class="panel__title">Virtual Visit Queue</span><span class="panel__count">${QUEUE.length} in queue</span></div>
-          <div class="panel__body">
-            ${QUEUE.map(q => `
-              <div class="qrow ${q.acuity === "urgent" ? "qrow--urgent" : ""}">
-                <span class="avatar">${q.name.split(" ").map(n => n[0]).join("")}</span>
-                <div class="qrow__main"><div class="qrow__name">${esc(q.name)} <span class="pill pill--${q.acuity}">${q.acuity}</span></div>
-                  <div class="qrow__meta">MRN ${q.mrn} · ${esc(q.reason)} · ${esc(q.modality)}</div></div>
-                <span class="qrow__wait">${esc(q.wait)}</span>
-                ${q.state === "ready" ? `<button class="btn btn--primary" data-see="${q.id}">${I.video} See now</button>` : `<button class="btn btn--ghost">Open e-visit</button>`}
-              </div>`).join("")}
-          </div>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:22px;">
-          <div class="panel">
-            <div class="panel__head"><span class="panel__title">Escalation Alerts</span><span class="panel__count">live</span></div>
-            <div class="panel__body">
-              ${ALERTS.map(a => `
-                <div class="alert-item"><span class="alert-dot alert-dot--${a.status}"></span>
-                  <div class="alert-item__main"><div class="alert-item__msg">${esc(a.msg)} <span class="pill pill--${a.status}">${a.status}</span></div>
-                    <div class="alert-item__meta">${esc(a.patient)} · ${esc(a.role)} · ${esc(a.step)} · ${esc(a.ago)}</div></div>
-                </div>`).join("")}
-            </div>
-          </div>
-          <div class="panel">
-            <div class="panel__head"><span class="panel__title">Unit Census · Rounding</span><span class="panel__count">MICU</span></div>
-            <div class="panel__body">
-              ${CENSUS.map(c => `
-                <div class="census-row"><span class="census-bed">${esc(c.bed)}</span>
-                  <div class="census-main"><div class="census-name">${esc(c.name)}</div><div class="census-note">${esc(c.note)}</div></div>
-                  <span class="status-tag status-${c.status}">${esc(c.status)}</span></div>`).join("")}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>`;
-  }
-
-  function bindProvider() {
-    app.querySelector("[data-home]")?.addEventListener("click", () => go("home"));
-    app.querySelectorAll("[data-see]").forEach(b => b.addEventListener("click", () => { state.visitRole = "provider"; state.visitStage = "waiting"; state.chat = [...VISIT_CHAT]; go("visit"); }));
-  }
-
   /* ==================== router ==================== */
   async function render() {
-    if (state.view === "patient") {
-      try { await loadPatient(); }
-      catch (e) { app.innerHTML = `<div class="portal"><div class="portal__main"><div class="card">Couldn't reach the 1VE backend.<br><br><a class="launch__go" data-home style="cursor:pointer;">← Back</a></div></div></div>`; app.querySelector("[data-home]")?.addEventListener("click", () => go("home")); return; }
-      app.innerHTML = patientView(); bindPatient();
+    if (!state.authenticated || state.view === "login") {
+      app.innerHTML = loginView();
+      bindLogin();
     }
-    else if (state.view === "visit") { app.innerHTML = visitView(); bindVisit(); }
-    else if (state.view === "provider") { app.innerHTML = providerView(); bindProvider(); }
+    else if (state.view === "patient") {
+      try { await loadPatient(); }
+      catch (e) {
+        app.innerHTML = `<div class="portal"><div class="portal__main"><div class="card">Couldn't reach the 1VE backend.<br><br><button class="btn btn--ghost" data-logout style="cursor:pointer;">← Return to Sign In</button></div></div></div>`;
+        app.querySelector("[data-logout]")?.addEventListener("click", performLogout);
+        return;
+      }
+      app.innerHTML = patientView();
+      bindPatient();
+    }
+    else if (state.view === "visit") {
+      app.innerHTML = visitView();
+      bindVisit();
+    }
     else {
-      app.innerHTML = launcher();
-      app.querySelectorAll("[data-launch]").forEach(b => b.addEventListener("click", () => go(b.dataset.launch)));
+      if (!state.authenticated) {
+        app.innerHTML = loginView();
+        bindLogin();
+      } else {
+        go("patient");
+      }
     }
     window.scrollTo(0, 0);
   }

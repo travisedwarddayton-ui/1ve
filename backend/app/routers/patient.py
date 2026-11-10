@@ -75,7 +75,22 @@ def seed():
     c.commit()
 
 
-# ---- profile / care team ----
+# ---- profile / care team / login ----
+
+class LoginIn(BaseModel):
+    identifier: str = ""
+    password: str = ""
+
+
+@router.post("/login")
+def login(data: LoginIn):
+    c = db.conn()
+    p = db.one(c.execute("SELECT * FROM patient_profiles WHERE id=?", (ME,)))
+    if not p:
+        raise HTTPException(404, "no patient profile")
+    p["care_team"] = CARE_TEAM
+    return {"ok": True, "token": "session_patient_valid", "patient": p}
+
 
 @router.get("/me")
 def me():
