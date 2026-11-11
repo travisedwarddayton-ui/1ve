@@ -11,6 +11,7 @@ import os
 import sqlite3
 import threading
 import time
+import hashlib
 
 DB_PATH = os.environ.get("ONE_VE_DB", os.path.join(os.path.dirname(__file__), "..", "1ve.db"))
 DB_PATH = os.path.abspath(DB_PATH)
@@ -255,6 +256,62 @@ CREATE TABLE IF NOT EXISTS patient_visits (
     ended_at       REAL
 );
 
+CREATE TABLE IF NOT EXISTS video_sessions (
+    id                          TEXT PRIMARY KEY,
+    patient_id                  TEXT NOT NULL REFERENCES patient_profiles(id),
+    provider_id                 TEXT,
+    provider_name               TEXT NOT NULL,
+    appointment_id              TEXT REFERENCES patient_appointments(id),
+    title                       TEXT NOT NULL,
+    status                      TEXT NOT NULL DEFAULT 'active',  -- active | completed | cancelled
+    created_at                  REAL NOT NULL,
+    started_at                  REAL,
+    ended_at                    REAL,
+    provider_joined             INTEGER NOT NULL DEFAULT 0,
+    provider_joined_at          REAL,
+    patient_joined              INTEGER NOT NULL DEFAULT 0,
+    patient_joined_at           REAL,
+    patient_hipaa_consented     INTEGER NOT NULL DEFAULT 0,
+    patient_hipaa_consented_at  REAL,
+    patient_hipaa_consent_text  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS session_participants (
+    id                 TEXT PRIMARY KEY,
+    session_id         TEXT NOT NULL REFERENCES video_sessions(id) ON DELETE CASCADE,
+    participant_name   TEXT NOT NULL,
+    role               TEXT NOT NULL,  -- provider | patient
+    joined_at          REAL NOT NULL,
+    hipaa_consented    INTEGER NOT NULL DEFAULT 0,
+    hipaa_consented_at REAL
+);
+
+CREATE TABLE IF NOT EXISTS provider_users (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    email         TEXT NOT NULL UNIQUE,
+    npi           TEXT NOT NULL,
+    role          TEXT NOT NULL,
+    department    TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at    REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS call_transcripts (
+    id           TEXT PRIMARY KEY,
+    session_id   TEXT NOT NULL REFERENCES video_sessions(id) ON DELETE CASCADE,
+    speaker_role TEXT NOT NULL,  -- provider | patient
+    speaker_name TEXT NOT NULL,
+    text         TEXT NOT NULL,
+    confidence   REAL DEFAULT 1.0,
+    timestamp    REAL NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_call_transcripts_sess ON call_transcripts(session_id, timestamp);
+CREATE INDEX IF NOT EXISTS ix_sessions_status ON video_sessions(status);
+CREATE INDEX IF NOT EXISTS ix_sessions_patient ON video_sessions(patient_id, status);
+CREATE INDEX IF NOT EXISTS ix_session_parts_sess ON session_participants(session_id);
+
 CREATE INDEX IF NOT EXISTS ix_appt_patient  ON patient_appointments(patient_id, status);
 CREATE INDEX IF NOT EXISTS ix_msg_patient    ON patient_messages(patient_id, at);
 CREATE INDEX IF NOT EXISTS ix_roles_scope   ON roles(site_id, department);
@@ -295,3 +352,13 @@ def one(cur):
 
 def dumps(obj) -> str:
     return json.dumps(obj, default=str)
+
+
+def hash_password(password: str) -> str:
+    return hashlib.sha256(password.strip().encode("utf-8")).hexdigest()
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    cleaned = password.strip()
+    return hashlib.sha256(cleaned.encode("utf-8")).hexdigest() == hashed or cleaned == hashed
+
